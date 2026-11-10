@@ -1,0 +1,88 @@
+package com.cau.lift.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.cau.lift.ui.detail.ElevatorDetailScreen
+import com.cau.lift.ui.favorites.FavoritesScreen
+import com.cau.lift.ui.home.HomeScreen
+import com.cau.lift.ui.mypage.MyPageScreen
+import com.cau.lift.viewmodel.ElevatorViewModel
+
+private enum class MainTab(val label: String, val symbol: String) {
+    HOME("엘리베이터", "▯▯"),
+    FAVORITES("즐겨찾기", "☆"),
+    MY_PAGE("내 정보", "○"),
+}
+
+@Composable
+fun CauLiftApp(viewModel: ElevatorViewModel, modifier: Modifier = Modifier) {
+    var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
+    var detailElevatorId by rememberSaveable { mutableStateOf<String?>(null) }
+    val elevators by viewModel.elevators.collectAsState()
+
+    BackHandler(enabled = detailElevatorId != null || selectedTab != MainTab.HOME) {
+        if (detailElevatorId != null) {
+            detailElevatorId = null
+        } else {
+            selectedTab = MainTab.HOME
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        bottomBar = {
+            NavigationBar {
+                MainTab.values().forEach { tab ->
+                    NavigationBarItem(
+                        selected = selectedTab == tab,
+                        onClick = {
+                            selectedTab = tab
+                            detailElevatorId = null
+                        },
+                        icon = { Text(tab.symbol) },
+                        label = { Text(tab.label) },
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
+        ) {
+            when (selectedTab) {
+                MainTab.HOME -> {
+                    val elevatorId = detailElevatorId
+                    if (elevatorId == null) {
+                        HomeScreen(
+                            viewModel = viewModel,
+                            onElevatorClick = { detailElevatorId = it },
+                        )
+                    } else {
+                        ElevatorDetailScreen(
+                            elevator = elevators.firstOrNull { it.id == elevatorId },
+                            onBack = { detailElevatorId = null },
+                        )
+                    }
+                }
+                MainTab.FAVORITES -> FavoritesScreen()
+                MainTab.MY_PAGE -> MyPageScreen()
+            }
+        }
+    }
+}
