@@ -1,26 +1,16 @@
-package com.cau.lift.ui.home
+﻿package com.cau.lift.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cau.lift.viewmodel.ElevatorViewModel
 
@@ -34,87 +24,73 @@ fun HomeScreen(
     val departureFloor by viewModel.departureFloor.collectAsState()
     val destinationFloor by viewModel.destinationFloor.collectAsState()
     val selectedElevatorId by viewModel.selectedElevatorId.collectAsState()
+    // 실제 구역 정보가 없어 두 대씩 묶은 UI용 임시 구역이다.
+    val zones = elevators.chunked(2)
+    val zoneIndex = zones.indexOfFirst { zone ->
+        zone.any { it.id == selectedElevatorId }
+    }.coerceAtLeast(0)
+    val selectedZone = zones.getOrNull(zoneIndex).orEmpty()
 
-    MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Color(0xFF0062EF),
-            onPrimary = Color.White,
-            primaryContainer = Color(0xFFE2EFFF),
-            onPrimaryContainer = Color(0xFF003E91),
-            background = Color(0xFFFAFCFF),
-            surface = Color.White,
-            onSurface = Color(0xFF101B44),
-            onSurfaceVariant = Color(0xFF596C86),
-            surfaceVariant = Color(0xFFEDF3F9),
-            outline = Color(0xFFCDDAEA),
-        ),
-        typography = MaterialTheme.typography,
-    ) {
-        Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+    MapScreenTheme {
+        Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                contentPadding = PaddingValues(20.dp),
+                contentPadding = PaddingValues(bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "엘리베이터",
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "310관",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = "Mock 데이터 · 실제 운행 정보가 아닙니다",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                item {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(16.dp),
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                FloorSelector(
-                                    label = "출발층",
-                                    selectedFloor = departureFloor,
-                                    floors = mockFloors,
-                                    onFloorSelected = viewModel::setDepartureFloor,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                FloorSelector(
-                                    label = "목적층",
-                                    selectedFloor = destinationFloor,
-                                    floors = mockFloors,
-                                    onFloorSelected = viewModel::setDestinationFloor,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            Text(
-                                text = "가상 선택 범위: 1~9층",
-                                modifier = Modifier.padding(top = 8.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                    Surface(color = MaterialTheme.colorScheme.primary) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text("CAU lift", style = MaterialTheme.typography.headlineMedium)
+                            Text("310관", style = MaterialTheme.typography.titleMedium)
                         }
                     }
                 }
-                items(items = elevators, key = { it.id }) { elevator ->
+                item {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        FloorSelector(
+                            label = "이용층 (출발층)", selectedFloor = departureFloor,
+                            floors = mockFloors, onFloorSelected = viewModel::setDepartureFloor,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FloorSelector(
+                            label = "목적층", selectedFloor = destinationFloor,
+                            floors = mockFloors, onFloorSelected = viewModel::setDestinationFloor,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Text("Mock 데이터 · 가상 선택 범위 1~9층",
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        style = MaterialTheme.typography.labelSmall)
+                }
+                item {
+                    BuildingMapPlaceholder(
+                        elevators = elevators, selectedElevatorId = selectedElevatorId,
+                        onMarkerClick = viewModel::selectElevator,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                item {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        Text("선택 구역 · 가상 구역 ${zoneIndex + 1}",
+                            style = MaterialTheme.typography.titleMedium)
+                        Text("마커로 구역 선택 · 카드로 상세 확인",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                items(items = selectedZone, key = { it.id }) { elevator ->
                     ElevatorCard(
-                        elevator = elevator,
-                        selected = elevator.id == selectedElevatorId,
+                        elevator = elevator, selected = elevator.id == selectedElevatorId,
                         onClick = {
                             viewModel.selectElevator(elevator.id)
                             onElevatorClick(elevator.id)
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     )
                 }
             }
@@ -122,5 +98,5 @@ fun HomeScreen(
     }
 }
 
-// 실제 건물의 층 정보가 확정되기 전까지 사용하는 UI용 가상 범위.
 private val mockFloors = (1..9).toList()
+
