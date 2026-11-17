@@ -64,6 +64,7 @@ fun ElevatorDetailScreen(
                             Text("선택한 엘리베이터 정보를 찾을 수 없습니다.")
                         } else {
                             Text("호기 ID: ${elevator.id}", style = MaterialTheme.typography.titleLarge)
+                            ElevatorDoorIllustration(elevator.id, elevator.doorStatus)
                             Text("현재층", style = MaterialTheme.typography.labelLarge)
                             Text("${elevator.currentFloor}층",
                                 style = MaterialTheme.typography.displayLarge,
@@ -98,8 +99,9 @@ fun ElevatorDetailScreen(
                             Text("현재·정격하중의 kg 정보는 제공되지 않았습니다.",
                                 style = MaterialTheme.typography.bodySmall)
                             HorizontalDivider()
-                            // 모델에는 지원 정차층 정보가 없으므로 목적층과 구분한다.
-                            DetailInfoRow("정차층", "정보 없음")
+                            DetailInfoRow("정차 가능 층 (가정)",
+                                elevator.servedFloors.joinToString(" · ") { "${it}층" }
+                                    .ifEmpty { "정보 없음" })
                             Text("예정 정차층 (Mock 목적층)", style = MaterialTheme.typography.labelLarge)
                             Text(elevator.destinationFloors.joinToString(" · ") { "${it}층" }
                                 .ifEmpty { "없음" })

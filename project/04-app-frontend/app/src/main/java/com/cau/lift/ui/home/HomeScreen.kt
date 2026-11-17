@@ -24,12 +24,16 @@ fun HomeScreen(
     val departureFloor by viewModel.departureFloor.collectAsState()
     val destinationFloor by viewModel.destinationFloor.collectAsState()
     val selectedElevatorId by viewModel.selectedElevatorId.collectAsState()
+    val selectedZoneId by viewModel.selectedZoneId.collectAsState()
     // 실제 구역 정보가 없어 두 대씩 묶은 UI용 임시 구역이다.
-    val zones = elevators.chunked(2)
-    val zoneIndex = zones.indexOfFirst { zone ->
-        zone.any { it.id == selectedElevatorId }
-    }.coerceAtLeast(0)
-    val selectedZone = zones.getOrNull(zoneIndex).orEmpty()
+    val zones = elevators.chunked(2).mapIndexed { index, zone ->
+        "mock-zone-${index + 1}" to zone
+    }.toMap()
+    val zoneIndex = zones.keys.indexOf(selectedZoneId)
+    val selectedZone = zones[selectedZoneId].orEmpty()
+    val matchingElevators = selectedZone.filter { elevator ->
+        elevator.servesRoute(departureFloor, destinationFloor)
+    }
 
     MapScreenTheme {
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -70,20 +74,32 @@ fun HomeScreen(
                 }
                 item {
                     BuildingMapPlaceholder(
-                        elevators = elevators, selectedElevatorId = selectedElevatorId,
-                        onMarkerClick = viewModel::selectElevator,
+                        zones = zones, selectedZoneId = selectedZoneId,
+                        onZoneClick = viewModel::selectZone,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
                 item {
                     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Text("선택 구역 · 가상 구역 ${zoneIndex + 1}",
+                        Text(if (zoneIndex >= 0) "가상 구역 ${zoneIndex + 1}" else "구역을 선택해 주세요",
                             style = MaterialTheme.typography.titleMedium)
-                        Text("마커로 구역 선택 · 카드로 상세 확인",
+                        val departure = departureFloor?.let { "${it}층" } ?: "출발층 미선택"
+                        val destination = destinationFloor?.let { "${it}층" } ?: "목적층 미선택"
+                        Text("$departure → $destination · 해당 호기 ${matchingElevators.size}대",
                             style = MaterialTheme.typography.bodySmall)
+                        if (departureFloor == null || destinationFloor == null) {
+                            Text("두 층을 모두 선택하면 정차 가능한 호기를 확인할 수 있습니다.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
-                items(items = selectedZone, key = { it.id }) { elevator ->
+                if (matchingElevators.isEmpty()) {
+                    item {
+                        Text("선택한 구역에 해당 층 조건으로 이용 가능한 호기가 없습니다.",
+                            modifier = Modifier.padding(horizontal = 16.dp))
+                    }
+                }
+                items(items = matchingElevators, key = { it.id }) { elevator ->
                     ElevatorCard(
                         elevator = elevator, selected = elevator.id == selectedElevatorId,
                         onClick = {

@@ -8,4 +8,9 @@ data class Elevator(
     val operationStatus: OperationStatus,
     val loadPercent: Int?,
     val destinationFloors: List<Int>,
-)
+    val servedFloors: List<Int> = emptyList(),
+) {
+    fun servesRoute(departureFloor: Int?, destinationFloor: Int?): Boolean =
+        (departureFloor == null || departureFloor in servedFloors) &&
+            (destinationFloor == null || destinationFloor in servedFloors)
+}
