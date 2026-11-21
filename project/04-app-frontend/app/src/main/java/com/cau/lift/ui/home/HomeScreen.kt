@@ -9,9 +9,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.cau.lift.data.model.DoorStatus
+import com.cau.lift.data.model.ElevatorRecommendation
+import com.cau.lift.data.model.OperationStatus
+import com.cau.lift.data.model.building310Floors
+import com.cau.lift.data.model.floorLabel
+import com.cau.lift.data.model.mockZoneOn
+import com.cau.lift.data.model.recommendElevators
 import com.cau.lift.viewmodel.ElevatorViewModel
 
 @Composable
@@ -24,16 +34,18 @@ fun HomeScreen(
     val departureFloor by viewModel.departureFloor.collectAsState()
     val destinationFloor by viewModel.destinationFloor.collectAsState()
     val selectedElevatorId by viewModel.selectedElevatorId.collectAsState()
-    val selectedZoneId by viewModel.selectedZoneId.collectAsState()
-    // 실제 구역 정보가 없어 두 대씩 묶은 UI용 임시 구역이다.
-    val zones = elevators.chunked(2).mapIndexed { index, zone ->
-        "mock-zone-${index + 1}" to zone
-    }.toMap()
-    val zoneIndex = zones.keys.indexOf(selectedZoneId)
-    val selectedZone = zones[selectedZoneId].orEmpty()
-    val matchingElevators = selectedZone.filter { elevator ->
-        elevator.servesRoute(departureFloor, destinationFloor)
+    val sameFloor = departureFloor != null && departureFloor == destinationFloor
+    val recommendations = departureFloor?.let { recommendElevators(elevators, it, destinationFloor) }.orEmpty()
+    val firstChoice = recommendations.firstOrNull()
+    val availableElevators = if (firstChoice != null) {
+        recommendations.map { it.elevator }
+    } else {
+        elevators.filter { it.canBoard(departureFloor, destinationFloor) }
     }
+    val mapFloor = departureFloor ?: 1
+    // The preview can scroll off screen while the recommendation cards are visible.
+    var showFloorPlan by rememberSaveable(departureFloor) { mutableStateOf(false) }
+    var focusedElevatorId by rememberSaveable(departureFloor) { mutableStateOf<String?>(null) }
 
     MapScreenTheme {
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -59,49 +71,66 @@ fun HomeScreen(
                     ) {
                         FloorSelector(
                             label = "이용층 (출발층)", selectedFloor = departureFloor,
-                            floors = mockFloors, onFloorSelected = viewModel::setDepartureFloor,
+                            floors = building310Floors, onFloorSelected = viewModel::setDepartureFloor,
                             modifier = Modifier.weight(1f),
                         )
                         FloorSelector(
                             label = "목적층", selectedFloor = destinationFloor,
-                            floors = mockFloors, onFloorSelected = viewModel::setDestinationFloor,
+                            floors = building310Floors, onFloorSelected = viewModel::setDestinationFloor,
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    Text("Mock 데이터 · 가상 선택 범위 1~9층",
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        style = MaterialTheme.typography.labelSmall)
                 }
                 item {
-                    BuildingMapPlaceholder(
-                        zones = zones, selectedZoneId = selectedZoneId,
-                        onZoneClick = viewModel::selectZone,
+                    BuildingFloorPlan(
+                        floor = mapFloor,
+                        onExpand = {
+                            focusedElevatorId = null
+                            showFloorPlan = true
+                        },
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
                 item {
                     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Text(if (zoneIndex >= 0) "가상 구역 ${zoneIndex + 1}" else "구역을 선택해 주세요",
-                            style = MaterialTheme.typography.titleMedium)
-                        val departure = departureFloor?.let { "${it}층" } ?: "출발층 미선택"
-                        val destination = destinationFloor?.let { "${it}층" } ?: "목적층 미선택"
-                        Text("$departure → $destination · 해당 호기 ${matchingElevators.size}대",
+                        Text("엘리베이터 운행 시연", style = MaterialTheme.typography.titleMedium)
+                        Text("모의 운행 · 추천 구역은 시연용 위치입니다.",
                             style = MaterialTheme.typography.bodySmall)
-                        if (departureFloor == null || destinationFloor == null) {
-                            Text("두 층을 모두 선택하면 정차 가능한 호기를 확인할 수 있습니다.",
-                                style = MaterialTheme.typography.bodySmall)
-                        }
+                        Text(
+                            when {
+                                departureFloor == null -> "출발층을 선택하면 모의 호기를 추천합니다."
+                                sameFloor -> "출발층과 목적층이 같습니다."
+                                recommendations.isEmpty() -> "선택한 층에서 이용 가능한 모의 호기가 없습니다."
+                                else -> "이용 가능 ${recommendations.size}대 · 모의 탑승 순서"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
-                if (matchingElevators.isEmpty()) {
-                    item {
-                        Text("선택한 구역에 해당 층 조건으로 이용 가능한 호기가 없습니다.",
-                            modifier = Modifier.padding(horizontal = 16.dp))
+                items(
+                    items = (availableElevators + elevators.filterNot {
+                        it.canBoard(departureFloor, destinationFloor)
+                    }),
+                    key = { it.id },
+                ) { elevator ->
+                    val enabled = elevator.canBoard(departureFloor, destinationFloor)
+                    val recommendationLabel = when {
+                        firstChoice != null && firstChoice.elevator.id == elevator.id ->
+                            "우선 추천 · ${firstChoice.pickupLabel()}"
+                        enabled && firstChoice != null -> "이용 가능"
+                        else -> null
                     }
-                }
-                items(items = matchingElevators, key = { it.id }) { elevator ->
+                    val zone = if (recommendationLabel != null) elevator.mockZoneOn(mapFloor) else null
                     ElevatorCard(
                         elevator = elevator, selected = elevator.id == selectedElevatorId,
+                        enabled = enabled, recommendationLabel = recommendationLabel,
+                        missesSelectedFloor = !elevator.servesRoute(departureFloor, destinationFloor) &&
+                            elevator.operationStatus == OperationStatus.NORMAL,
+                        zoneName = zone?.name,
+                        onShowOnMap = {
+                            focusedElevatorId = elevator.id
+                            showFloorPlan = true
+                        },
                         onClick = {
                             viewModel.selectElevator(elevator.id)
                             onElevatorClick(elevator.id)
@@ -111,8 +140,21 @@ fun HomeScreen(
                 }
             }
         }
+        if (showFloorPlan) {
+            FloorPlanViewer(
+                floor = mapFloor,
+                focusZone = elevators.firstOrNull { it.id == focusedElevatorId }?.mockZoneOn(mapFloor),
+                onClose = { showFloorPlan = false },
+            )
+        }
     }
 }
 
-private val mockFloors = (1..9).toList()
+private fun ElevatorRecommendation.pickupLabel(): String = when {
+    floorSteps > 0 -> "출발층까지 ${floorSteps}개 층 구간" +
+        if (stopsBeforePickup > 0) " · 중간 정차 ${stopsBeforePickup}회" else ""
+    elevator.doorStatus == DoorStatus.OPEN -> "출발층에서 문 열림"
+    elevator.doorStatus == DoorStatus.OPENING -> "출발층에서 문 열리는 중"
+    else -> "출발층에 있음"
+}
 

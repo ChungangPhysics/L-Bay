@@ -33,14 +33,6 @@ class ElevatorViewModel(
     private val _selectedElevatorId = MutableStateFlow<String?>(null)
     val selectedElevatorId: StateFlow<String?> = _selectedElevatorId.asStateFlow()
 
-    // UI용 가상 구역 ID. 상세 화면에서 선택한 호기와 독립적으로 유지한다.
-    private val _selectedZoneId = MutableStateFlow("mock-zone-1")
-    val selectedZoneId: StateFlow<String> = _selectedZoneId.asStateFlow()
-
-    fun selectZone(zoneId: String) {
-        _selectedZoneId.value = zoneId
-    }
-
     fun setDepartureFloor(floor: Int?) {
         _departureFloor.value = floor
     }

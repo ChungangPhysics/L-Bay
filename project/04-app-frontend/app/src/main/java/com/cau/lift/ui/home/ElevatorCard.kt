@@ -1,10 +1,16 @@
 package com.cau.lift.ui.home
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,42 +19,53 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.cau.lift.data.model.Direction
 import com.cau.lift.data.model.Elevator
 import com.cau.lift.data.model.OperationStatus
+import com.cau.lift.data.model.floorLabel
 
 @Composable
 fun ElevatorCard(
     elevator: Elevator,
     selected: Boolean,
+    enabled: Boolean,
+    recommendationLabel: String?,
+    missesSelectedFloor: Boolean,
+    zoneName: String?,
+    onShowOnMap: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isNormal = elevator.operationStatus == OperationStatus.NORMAL
-    val accent = if (isNormal) MaterialTheme.colorScheme.primary
+    val accent = if (enabled) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.onSurfaceVariant
+    val highlighted = enabled && (selected || elevator.direction == Direction.IDLE)
 
     Card(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.semantics { this.selected = selected },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
-                !isNormal -> MaterialTheme.colorScheme.surfaceVariant
                 selected -> MaterialTheme.colorScheme.primaryContainer
                 else -> MaterialTheme.colorScheme.surface
             },
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary
+            width = if (highlighted) 2.dp else 1.dp,
+            color = if (highlighted) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outline,
         ),
     ) {
@@ -66,7 +83,21 @@ fun ElevatorCard(
                     modifier = Modifier.size(48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("▯▯", style = MaterialTheme.typography.titleLarge)
+                    if (enabled && elevator.direction != Direction.IDLE) {
+                        val up = elevator.direction == Direction.UP
+                        val offset by rememberInfiniteTransition(label = "운행 방향").animateFloat(
+                            initialValue = 0f,
+                            targetValue = if (up) -5f else 5f,
+                            animationSpec = infiniteRepeatable(tween(550), RepeatMode.Reverse),
+                            label = "방향 표시",
+                        )
+                        Text(if (up) "↑" else "↓", modifier = Modifier.offset {
+                            IntOffset(x = 0, y = offset.dp.roundToPx())
+                        },
+                            style = MaterialTheme.typography.titleLarge)
+                    } else {
+                        Text("▯▯", style = MaterialTheme.typography.titleLarge)
+                    }
                 }
             }
             Column(
@@ -79,7 +110,7 @@ fun ElevatorCard(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "${elevator.currentFloor}층",
+                    text = elevator.currentFloor.floorLabel(),
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold,
                     color = accent,
@@ -102,6 +133,26 @@ fun ElevatorCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val boardingLabel = when {
+                    recommendationLabel != null -> recommendationLabel
+                    elevator.operationStatus == OperationStatus.NORMAL && elevator.isFull -> "만차"
+                    missesSelectedFloor -> "선택한 층에 정차하지 않음"
+                    else -> null
+                }
+                if (boardingLabel != null) {
+                    Text(
+                        boardingLabel,
+                        color = accent,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                if (zoneName != null) {
+                    Text(
+                        "$zoneName · 모의 위치",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    TextButton(onClick = onShowOnMap) { Text("도면에서 보기") }
+                }
             }
         }
     }

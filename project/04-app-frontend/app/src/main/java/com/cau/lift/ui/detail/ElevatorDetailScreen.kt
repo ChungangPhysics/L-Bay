@@ -23,6 +23,7 @@ import com.cau.lift.data.model.Direction
 import com.cau.lift.data.model.DoorStatus
 import com.cau.lift.data.model.Elevator
 import com.cau.lift.data.model.OperationStatus
+import com.cau.lift.data.model.floorLabel
 import com.cau.lift.ui.home.MapScreenTheme
 
 @Composable
@@ -66,7 +67,7 @@ fun ElevatorDetailScreen(
                             Text("호기 ID: ${elevator.id}", style = MaterialTheme.typography.titleLarge)
                             ElevatorDoorIllustration(elevator.id, elevator.doorStatus)
                             Text("현재층", style = MaterialTheme.typography.labelLarge)
-                            Text("${elevator.currentFloor}층",
+                            Text(elevator.currentFloor.floorLabel(),
                                 style = MaterialTheme.typography.displayLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary)
@@ -100,10 +101,10 @@ fun ElevatorDetailScreen(
                                 style = MaterialTheme.typography.bodySmall)
                             HorizontalDivider()
                             DetailInfoRow("정차 가능 층 (가정)",
-                                elevator.servedFloors.joinToString(" · ") { "${it}층" }
+                                elevator.servedFloors.joinToString(" · ") { it.floorLabel() }
                                     .ifEmpty { "정보 없음" })
                             Text("예정 정차층 (Mock 목적층)", style = MaterialTheme.typography.labelLarge)
-                            Text(elevator.destinationFloors.joinToString(" · ") { "${it}층" }
+                            Text(elevator.destinationFloors.joinToString(" · ") { it.floorLabel() }
                                 .ifEmpty { "없음" })
                         }
                     }

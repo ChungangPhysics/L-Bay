@@ -4,6 +4,7 @@ import com.cau.lift.data.model.Direction
 import com.cau.lift.data.model.DoorStatus
 import com.cau.lift.data.model.Elevator
 import com.cau.lift.data.model.OperationStatus
+import com.cau.lift.data.model.building310Floors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -13,7 +14,7 @@ class MockElevatorRepository : ElevatorRepository {
     override fun getElevators(): List<Elevator> = listOf(
         Elevator(
             id = "mock-elevator-1",
-            servedFloors = (1..9).toList(),
+            servedFloors = building310Floors,
             currentFloor = 1,
             direction = Direction.IDLE,
             doorStatus = DoorStatus.OPEN,
@@ -23,7 +24,7 @@ class MockElevatorRepository : ElevatorRepository {
         ),
         Elevator(
             id = "mock-elevator-2",
-            servedFloors = listOf(1, 3, 5, 9),
+            servedFloors = listOf(-3, -2, -1, 1, 3, 5, 9, 12),
             currentFloor = 3,
             direction = Direction.UP,
             doorStatus = DoorStatus.CLOSED,
