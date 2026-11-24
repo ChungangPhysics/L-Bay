@@ -27,6 +27,7 @@ fun FloorSelector(
     floors: List<Int>,
     onFloorSelected: (Int?) -> Unit,
     modifier: Modifier = Modifier,
+    allowClear: Boolean = true,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
 
@@ -50,13 +51,15 @@ fun FloorSelector(
                 onDismissRequest = { expanded = false },
                 modifier = Modifier.heightIn(max = 320.dp),
             ) {
-                DropdownMenuItem(
-                    text = { Text("선택 해제") },
-                    onClick = {
-                        onFloorSelected(null)
-                        expanded = false
-                    },
-                )
+                if (allowClear) {
+                    DropdownMenuItem(
+                        text = { Text("선택 해제") },
+                        onClick = {
+                            onFloorSelected(null)
+                            expanded = false
+                        },
+                    )
+                }
                 floors.forEach { floor ->
                     DropdownMenuItem(
                         text = { Text(floor.floorLabel()) },

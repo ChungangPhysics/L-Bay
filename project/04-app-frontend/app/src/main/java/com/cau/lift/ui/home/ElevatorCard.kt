@@ -7,17 +7,14 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +30,7 @@ import com.cau.lift.data.model.Direction
 import com.cau.lift.data.model.Elevator
 import com.cau.lift.data.model.OperationStatus
 import com.cau.lift.data.model.floorLabel
+import com.cau.lift.data.model.planElevators
 
 @Composable
 fun ElevatorCard(
@@ -40,8 +38,8 @@ fun ElevatorCard(
     selected: Boolean,
     enabled: Boolean,
     recommendationLabel: String?,
-    missesSelectedFloor: Boolean,
-    zoneName: String?,
+    number: Int?,
+    showMapButton: Boolean,
     onShowOnMap: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -69,90 +67,68 @@ fun ElevatorCard(
                 else MaterialTheme.colorScheme.outline,
         ),
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.Top,
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Surface(
-                color = accent,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(10.dp),
+            Text(
+                text = number?.let { planElevators[it]?.displayName } ?: elevator.id,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier.size(48.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (enabled && elevator.direction != Direction.IDLE) {
-                        val up = elevator.direction == Direction.UP
-                        val offset by rememberInfiniteTransition(label = "운행 방향").animateFloat(
-                            initialValue = 0f,
-                            targetValue = if (up) -5f else 5f,
-                            animationSpec = infiniteRepeatable(tween(550), RepeatMode.Reverse),
-                            label = "방향 표시",
-                        )
-                        Text(if (up) "↑" else "↓", modifier = Modifier.offset {
-                            IntOffset(x = 0, y = offset.dp.roundToPx())
-                        },
-                            style = MaterialTheme.typography.titleLarge)
-                    } else {
-                        Text("▯▯", style = MaterialTheme.typography.titleLarge)
-                    }
-                }
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = "호기 ID: ${elevator.id}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                )
                 Text(
                     text = elevator.currentFloor.floorLabel(),
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = accent,
                 )
+                val directionModifier = if (enabled && elevator.direction != Direction.IDLE) {
+                    val offset by rememberInfiniteTransition(label = "운행 방향").animateFloat(
+                        initialValue = 0f,
+                        targetValue = if (elevator.direction == Direction.UP) -3f else 3f,
+                        animationSpec = infiniteRepeatable(tween(550), RepeatMode.Reverse),
+                        label = "방향 표시",
+                    )
+                    Modifier.offset { IntOffset(x = 0, y = offset.dp.roundToPx()) }
+                } else Modifier
                 Text(
                     text = when (elevator.direction) {
-                        Direction.UP -> "↑ 상승 중"
-                        Direction.DOWN -> "↓ 하강 중"
-                        Direction.IDLE -> "— 대기 중"
+                        Direction.UP -> "↑ 상승"
+                        Direction.DOWN -> "↓ 하강"
+                        Direction.IDLE -> "대기 중"
                     },
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.labelMedium,
                     color = accent,
+                    modifier = directionModifier,
                 )
+            }
+            Text(
+                text = when (elevator.operationStatus) {
+                    OperationStatus.NORMAL -> "정상 운행"
+                    OperationStatus.MAINTENANCE -> "점검 중"
+                    OperationStatus.OUT_OF_SERVICE -> "운행 중지"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val boardingLabel = when {
+                recommendationLabel != null -> recommendationLabel
+                elevator.operationStatus == OperationStatus.NORMAL && elevator.isFull -> "만차"
+                else -> null
+            }
+            if (boardingLabel != null) {
                 Text(
-                    text = when (elevator.operationStatus) {
-                        OperationStatus.NORMAL -> "정상 운행"
-                        OperationStatus.MAINTENANCE -> "점검 중"
-                        OperationStatus.OUT_OF_SERVICE -> "운행 중지"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    boardingLabel,
+                    color = accent,
+                    style = MaterialTheme.typography.labelMedium,
                 )
-                val boardingLabel = when {
-                    recommendationLabel != null -> recommendationLabel
-                    elevator.operationStatus == OperationStatus.NORMAL && elevator.isFull -> "만차"
-                    missesSelectedFloor -> "선택한 층에 정차하지 않음"
-                    else -> null
-                }
-                if (boardingLabel != null) {
-                    Text(
-                        boardingLabel,
-                        color = accent,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-                if (zoneName != null) {
-                    Text(
-                        "$zoneName · 모의 위치",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    TextButton(onClick = onShowOnMap) { Text("도면에서 보기") }
-                }
+            }
+            if (showMapButton) {
+                TextButton(onClick = onShowOnMap) { Text("도면에서 보기") }
             }
         }
     }

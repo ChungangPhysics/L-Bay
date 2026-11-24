@@ -1,8 +1,11 @@
 ﻿package com.cau.lift.ui.home
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -17,10 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cau.lift.data.model.DoorStatus
 import com.cau.lift.data.model.ElevatorRecommendation
-import com.cau.lift.data.model.OperationStatus
 import com.cau.lift.data.model.building310Floors
 import com.cau.lift.data.model.floorLabel
-import com.cau.lift.data.model.mockZoneOn
+import com.cau.lift.data.model.floorPlanMarkers
+import com.cau.lift.data.model.planElevators
 import com.cau.lift.data.model.recommendElevators
 import com.cau.lift.viewmodel.ElevatorViewModel
 
@@ -35,25 +38,34 @@ fun HomeScreen(
     val destinationFloor by viewModel.destinationFloor.collectAsState()
     val selectedElevatorId by viewModel.selectedElevatorId.collectAsState()
     val sameFloor = departureFloor != null && departureFloor == destinationFloor
-    val recommendations = departureFloor?.let { recommendElevators(elevators, it, destinationFloor) }.orEmpty()
+    val servingElevators = elevators.filter { it.servesRoute(departureFloor, destinationFloor) }
+    val recommendations = departureFloor?.let {
+        recommendElevators(servingElevators, it, destinationFloor)
+    }.orEmpty()
     val firstChoice = recommendations.firstOrNull()
     val availableElevators = if (firstChoice != null) {
         recommendations.map { it.elevator }
     } else {
-        elevators.filter { it.canBoard(departureFloor, destinationFloor) }
+        servingElevators.filter { it.canBoard(departureFloor, destinationFloor) }
     }
     val mapFloor = departureFloor ?: 1
+    var showDestinationPlan by rememberSaveable { mutableStateOf(false) }
+    val previewingDestination = showDestinationPlan && destinationFloor != null
+    val previewFloor = if (previewingDestination) destinationFloor ?: mapFloor else mapFloor
     // The preview can scroll off screen while the recommendation cards are visible.
-    var showFloorPlan by rememberSaveable(departureFloor) { mutableStateOf(false) }
-    var focusedElevatorId by rememberSaveable(departureFloor) { mutableStateOf<String?>(null) }
+    var openedPlanFloor by rememberSaveable(departureFloor) { mutableStateOf<Int?>(null) }
+    var focusedElevatorNumber by rememberSaveable(departureFloor) { mutableStateOf<Int?>(null) }
+    var infoElevatorNumber by rememberSaveable { mutableStateOf<Int?>(null) }
 
     MapScreenTheme {
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = 20.dp),
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item {
+                item(span = { GridItemSpan(maxLineSpan) }) {
                     Surface(color = MaterialTheme.colorScheme.primary) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -64,42 +76,66 @@ fun HomeScreen(
                         }
                     }
                 }
-                item {
+                item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         FloorSelector(
-                            label = "이용층 (출발층)", selectedFloor = departureFloor,
+                            label = "현재층 (출발층)", selectedFloor = departureFloor,
                             floors = building310Floors, onFloorSelected = viewModel::setDepartureFloor,
                             modifier = Modifier.weight(1f),
                         )
                         FloorSelector(
                             label = "목적층", selectedFloor = destinationFloor,
-                            floors = building310Floors, onFloorSelected = viewModel::setDestinationFloor,
+                            floors = building310Floors,
+                            onFloorSelected = {
+                                if (it == null) showDestinationPlan = false
+                                viewModel.setDestinationFloor(it)
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
-                item {
-                    BuildingFloorPlan(
-                        floor = mapFloor,
-                        onExpand = {
-                            focusedElevatorId = null
-                            showFloorPlan = true
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = !previewingDestination,
+                                onClick = { showDestinationPlan = false },
+                                label = { Text("출발층 도면") },
+                                modifier = Modifier.weight(1f),
+                            )
+                            FilterChip(
+                                selected = previewingDestination,
+                                onClick = { showDestinationPlan = true },
+                                label = { Text("목적층 도면") },
+                                enabled = destinationFloor != null,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        BuildingFloorPlan(
+                            floor = previewFloor,
+                            departureFloor = departureFloor,
+                            destinationFloor = destinationFloor,
+                            onExpand = {
+                                focusedElevatorNumber = null
+                                openedPlanFloor = previewFloor
+                            },
+                            onNumberClick = { infoElevatorNumber = it },
+                        )
+                    }
                 }
-                item {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(modifier = Modifier.padding(horizontal = 4.dp)) {
                         Text("엘리베이터 운행 시연", style = MaterialTheme.typography.titleMedium)
-                        Text("모의 운행 · 추천 구역은 시연용 위치입니다.",
+                        Text("모의 운행 · 번호는 앱의 도면 안내용입니다.",
                             style = MaterialTheme.typography.bodySmall)
                         Text(
                             when {
-                                departureFloor == null -> "출발층을 선택하면 모의 호기를 추천합니다."
                                 sameFloor -> "출발층과 목적층이 같습니다."
+                                servingElevators.isEmpty() -> "선택한 층에 정차하는 모의 호기가 없습니다."
+                                departureFloor == null -> "출발층을 선택하면 모의 호기를 추천합니다."
                                 recommendations.isEmpty() -> "선택한 층에서 이용 가능한 모의 호기가 없습니다."
                                 else -> "이용 가능 ${recommendations.size}대 · 모의 탑승 순서"
                             },
@@ -108,7 +144,7 @@ fun HomeScreen(
                     }
                 }
                 items(
-                    items = (availableElevators + elevators.filterNot {
+                    items = (availableElevators + servingElevators.filterNot {
                         it.canBoard(departureFloor, destinationFloor)
                     }),
                     key = { it.id },
@@ -120,31 +156,43 @@ fun HomeScreen(
                         enabled && firstChoice != null -> "이용 가능"
                         else -> null
                     }
-                    val zone = if (recommendationLabel != null) elevator.mockZoneOn(mapFloor) else null
+                    val number = elevator.id.removePrefix("mock-elevator-").toIntOrNull()
                     ElevatorCard(
                         elevator = elevator, selected = elevator.id == selectedElevatorId,
                         enabled = enabled, recommendationLabel = recommendationLabel,
-                        missesSelectedFloor = !elevator.servesRoute(departureFloor, destinationFloor) &&
-                            elevator.operationStatus == OperationStatus.NORMAL,
-                        zoneName = zone?.name,
+                        number = number,
+                        showMapButton = number != null && departureFloor != null &&
+                            floorPlanMarkers.getValue(mapFloor).any { it.number == number },
                         onShowOnMap = {
-                            focusedElevatorId = elevator.id
-                            showFloorPlan = true
+                            focusedElevatorNumber = number
+                            openedPlanFloor = mapFloor
                         },
                         onClick = {
                             viewModel.selectElevator(elevator.id)
                             onElevatorClick(elevator.id)
                         },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
         }
-        if (showFloorPlan) {
+        openedPlanFloor?.let { initialFloor ->
             FloorPlanViewer(
-                floor = mapFloor,
-                focusZone = elevators.firstOrNull { it.id == focusedElevatorId }?.mockZoneOn(mapFloor),
-                onClose = { showFloorPlan = false },
+                initialFloor = initialFloor,
+                departureFloor = departureFloor,
+                destinationFloor = destinationFloor,
+                focusNumber = focusedElevatorNumber,
+                onNumberClick = { infoElevatorNumber = it },
+                onClose = { openedPlanFloor = null },
+            )
+        }
+        infoElevatorNumber?.let { number ->
+            val plan = planElevators.getValue(number)
+            PlanElevatorDetails(
+                elevator = plan,
+                status = elevators.firstOrNull { it.id == plan.mockId },
+                servesSelectedTrip = plan.servesTrip(departureFloor, destinationFloor),
+                onClose = { infoElevatorNumber = null },
             )
         }
     }
