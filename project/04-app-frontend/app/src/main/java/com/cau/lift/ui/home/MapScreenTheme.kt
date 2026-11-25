@@ -9,11 +9,12 @@ import androidx.compose.ui.graphics.Color
 fun MapScreenTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Color(0xFF0A305F), onPrimary = Color.White,
-            primaryContainer = Color(0xFFE2EFFF),
-            background = Color(0xFFF5F7FA), surface = Color.White,
-            onSurface = Color(0xFF101B44), onSurfaceVariant = Color(0xFF596C86),
-            surfaceVariant = Color(0xFFEDF3F9), outline = Color(0xFFCDDAEA),
+            primary = Color(0xFF116541), onPrimary = Color.White,
+            primaryContainer = Color(0xFFE4F3EA), onPrimaryContainer = Color(0xFF164B32),
+            secondaryContainer = Color(0xFFD3EADB), onSecondaryContainer = Color(0xFF164B32),
+            background = Color(0xFFF6F8F6), surface = Color.White,
+            onSurface = Color(0xFF19241F), onSurfaceVariant = Color(0xFF48554D),
+            surfaceVariant = Color(0xFFEBEEEC), outline = Color(0xFF748379),
         ),
         typography = MaterialTheme.typography,
         content = content,

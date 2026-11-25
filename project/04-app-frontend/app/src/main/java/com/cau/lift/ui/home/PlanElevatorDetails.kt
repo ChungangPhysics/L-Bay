@@ -17,11 +17,14 @@ import com.cau.lift.data.model.floorLabel
 import com.cau.lift.data.model.formatStopFloors
 import com.cau.lift.ui.detail.DetailInfoRow
 import com.cau.lift.ui.detail.displayLabel
+import com.cau.lift.ui.detail.observationLabel
 
 @Composable
 internal fun PlanElevatorDetails(
     elevator: PlanElevator,
     status: Elevator?,
+    nowMillis: Long,
+    transferLeg: String?,
     servesSelectedTrip: Boolean,
     onClose: () -> Unit,
 ) {
@@ -35,10 +38,11 @@ internal fun PlanElevatorDetails(
             ) {
                 Text(
                     if (elevator.emergencyLabel != null)
-                        "안내 ${elevator.number}번 · 도면상 비상용 분류 (시설 확인 전)"
+                        "안내 ${elevator.number}번 · 도면상 비상용. 일반 탑승 가능 여부 확인 전"
                     else "제공 도면 메모 기준 · 앱 안내 번호",
                     style = MaterialTheme.typography.labelMedium,
                 )
+                transferLeg?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
                 Text("정차층", style = MaterialTheme.typography.titleSmall)
                 Text(formatStopFloors(elevator.stops.orEmpty()).ifEmpty { "정차층 확인 중" })
                 if (servesSelectedTrip) {
@@ -47,7 +51,10 @@ internal fun PlanElevatorDetails(
                 Text("모의 운행 정보", style = MaterialTheme.typography.titleSmall)
                 if (status == null) {
                     Text("운행 정보 없음")
+                } else if (!status.hasFreshObservation(nowMillis)) {
+                    Text(status.observationLabel(nowMillis))
                 } else {
+                    Text(status.observationLabel(nowMillis), style = MaterialTheme.typography.labelMedium)
                     DetailInfoRow("현재층", status.currentFloor.floorLabel())
                     DetailInfoRow("운행 방향", status.direction.displayLabel)
                     DetailInfoRow("운행 상태", status.operationStatus.displayLabel)

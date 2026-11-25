@@ -3,20 +3,35 @@ package com.cau.lift.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cau.lift.data.model.Elevator
+import com.cau.lift.data.model.TripRoute
+import com.cau.lift.data.model.building310Floors
 import com.cau.lift.data.repository.ElevatorRepository
 import com.cau.lift.data.repository.MockElevatorRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** 기본 데이터 소스는 Mock이며 층과 호기는 선택 전까지 null이다. */
 class ElevatorViewModel(
     repository: ElevatorRepository = MockElevatorRepository(),
+    clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val _elevators = MutableStateFlow(repository.getElevators())
     val elevators: StateFlow<List<Elevator>> = _elevators.asStateFlow()
+
+    val nowMillis: StateFlow<Long> = flow {
+        while (true) {
+            emit(clock())
+            delay(1_000)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), clock())
 
     init {
         viewModelScope.launch {
@@ -24,21 +39,28 @@ class ElevatorViewModel(
         }
     }
 
-    private val _departureFloor = MutableStateFlow<Int?>(null)
-    val departureFloor: StateFlow<Int?> = _departureFloor.asStateFlow()
-
-    private val _destinationFloor = MutableStateFlow<Int?>(null)
-    val destinationFloor: StateFlow<Int?> = _destinationFloor.asStateFlow()
+    private val _route = MutableStateFlow(TripRoute())
+    val route: StateFlow<TripRoute> = _route.asStateFlow()
 
     private val _selectedElevatorId = MutableStateFlow<String?>(null)
     val selectedElevatorId: StateFlow<String?> = _selectedElevatorId.asStateFlow()
 
     fun setDepartureFloor(floor: Int?) {
-        _departureFloor.value = floor
+        if (floor == null || floor in building310Floors) {
+            _route.update { it.copy(departureFloor = floor) }
+        }
     }
 
     fun setDestinationFloor(floor: Int?) {
-        _destinationFloor.value = floor
+        if (floor == null || floor in building310Floors) {
+            _route.update { it.copy(destinationFloor = floor) }
+        }
+    }
+
+    fun swapRoute() {
+        _route.update {
+            if (it.isComplete) TripRoute(it.destinationFloor, it.departureFloor) else it
+        }
     }
 
     fun selectElevator(elevatorId: String?) {

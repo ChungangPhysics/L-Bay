@@ -14,10 +14,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +42,7 @@ internal fun BoxScope.FloorPlanNumbers(
     imageHeight: Float,
     onNumberClick: (Int) -> Unit,
     translation: Offset = Offset.Zero,
+    transfer: TransferMapRoute? = null,
 ) {
     val markers = floorPlanMarkers.getValue(floor)
     val glyphs = floorPlanGlyphRegions.getValue(floor)
@@ -82,9 +86,12 @@ internal fun BoxScope.FloorPlanNumbers(
         val elevator = planElevators.getValue(marker.number)
         val available = elevator.servesTrip(departureFloor, destinationFloor)
         val shape = RoundedCornerShape(4.dp)
-        val color = if (available) Color(0xFF137047) else Color(0xFFE7E7E7)
-        val numberColor = if (available) Color.White else Color(0xFF242424)
+        val transferRole = transfer?.role(marker.number, floor, departureFloor, destinationFloor)
+        val active = available || transferRole != null
+        val color = if (active) Color(0xFF137047) else Color(0xFFE7E7E7)
+        val numberColor = if (active) Color.White else Color(0xFF242424)
         val label = when {
+            transferRole != null -> "${elevator.displayName}, $transferRole"
             available -> "${elevator.displayName}, 두 층에 정차"
             departureFloor == null || destinationFloor == null -> elevator.displayName
             else -> "${elevator.displayName}, 경로 확인 필요"
@@ -99,6 +106,15 @@ internal fun BoxScope.FloorPlanNumbers(
                 .clip(shape)
                 .background(color)
                 .border(1.dp, numberColor.copy(alpha = 0.65f), shape)
+                .drawWithContent {
+                    drawContent()
+                    if (transferRole != null) {
+                        val inset = minOf(2.5.dp.toPx(), this.size.minDimension * .10f)
+                        drawRoundRect(Color.White, Offset(inset, inset),
+                            Size(this.size.width - inset * 2, this.size.height - inset * 2),
+                            CornerRadius(inset), style = Stroke(inset * .65f))
+                    }
+                }
                 .clickable(role = Role.Button) { onNumberClick(marker.number) }
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,

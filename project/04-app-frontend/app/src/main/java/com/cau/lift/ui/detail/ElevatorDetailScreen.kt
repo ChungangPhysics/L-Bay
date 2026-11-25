@@ -30,6 +30,7 @@ fun ElevatorDetailScreen(
     elevator: Elevator?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    nowMillis: Long = System.currentTimeMillis(),
 ) {
     MapScreenTheme {
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -49,7 +50,7 @@ fun ElevatorDetailScreen(
                         Text("엘리베이터 상세", style = MaterialTheme.typography.titleLarge)
                     }
                 }
-                Text("모의 운행 시연",
+                Text("모의 운행 정보",
                     modifier = Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.labelMedium)
                 Surface(
@@ -59,7 +60,7 @@ fun ElevatorDetailScreen(
                     Column(
                         modifier = Modifier.padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
+                    ) details@{
                         if (elevator == null) {
                             Text("선택한 엘리베이터 정보를 찾을 수 없습니다.")
                         } else {
@@ -67,7 +68,13 @@ fun ElevatorDetailScreen(
                             val name = plan?.displayName ?: elevator.id
                             Text(name, style = MaterialTheme.typography.titleLarge)
                             if (plan?.emergencyLabel != null) {
-                                Text("안내 ${plan.number}번 · 도면상 비상용 분류 (시설 확인 전)")
+                                Text("안내 ${plan.number}번 · 도면상 비상용. 일반 탑승 가능 여부 확인 전")
+                            }
+                            val observedNow = maxOf(nowMillis, System.currentTimeMillis())
+                            Text(elevator.observationLabel(observedNow), style = MaterialTheme.typography.labelMedium)
+                            if (!elevator.hasFreshObservation(observedNow)) {
+                                DetailInfoRow("정차층", formatStopFloors(elevator.servedFloors).ifEmpty { "정보 없음" })
+                                return@details
                             }
                             ElevatorDoorIllustration(name, elevator)
                             Text("현재층", style = MaterialTheme.typography.labelLarge)

@@ -9,17 +9,25 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import com.cau.lift.data.model.DoorStatus
 import com.cau.lift.data.model.ElevatorRecommendation
+import com.cau.lift.data.model.RecommendationBlock
+import com.cau.lift.data.model.canRecommend
+import com.cau.lift.data.model.recommendationBlock
+import com.cau.lift.data.model.recommendTransfer
 import com.cau.lift.data.model.building310Floors
 import com.cau.lift.data.model.floorLabel
 import com.cau.lift.data.model.floorPlanMarkers
@@ -34,33 +42,62 @@ fun HomeScreen(
     onElevatorClick: (String) -> Unit = {},
 ) {
     val elevators by viewModel.elevators.collectAsState()
-    val departureFloor by viewModel.departureFloor.collectAsState()
-    val destinationFloor by viewModel.destinationFloor.collectAsState()
+    val route by viewModel.route.collectAsState()
+    val departureFloor = route.departureFloor
+    val destinationFloor = route.destinationFloor
+    val now by viewModel.nowMillis.collectAsState()
+    // A snapshot can arrive between two clock ticks.
+    val nowMillis = maxOf(now, System.currentTimeMillis())
     val selectedElevatorId by viewModel.selectedElevatorId.collectAsState()
     val sameFloor = departureFloor != null && departureFloor == destinationFloor
     val servingElevators = elevators.filter { it.servesRoute(departureFloor, destinationFloor) }
     val recommendations = departureFloor?.let {
-        recommendElevators(servingElevators, it, destinationFloor)
+        recommendElevators(servingElevators, it, destinationFloor, nowMillis)
     }.orEmpty()
     val firstChoice = recommendations.firstOrNull()
-    val availableElevators = if (firstChoice != null) {
-        recommendations.map { it.elevator }
-    } else {
-        servingElevators.filter { it.canBoard(departureFloor, destinationFloor) }
+    val change = if (firstChoice == null && departureFloor != null && destinationFloor != null && !sameFloor) {
+        recommendTransfer(elevators, departureFloor, destinationFloor, nowMillis)
+    } else null
+    val transfer = change?.let {
+        val first = planElevators.values.firstOrNull { p -> p.mockId == it.first.elevator.id }
+        val second = planElevators.values.firstOrNull { p -> p.mockId == it.second.id }
+        if (first != null && second != null) TransferMapRoute(first.number, it.transferFloor, second.number) else null
     }
+    val ranked = recommendations.map { it.elevator }
+    val cardElevators = ranked + servingElevators.filterNot { it in ranked }
     val mapFloor = departureFloor ?: 1
-    var showDestinationPlan by rememberSaveable { mutableStateOf(false) }
-    val previewingDestination = showDestinationPlan && destinationFloor != null
-    val previewFloor = if (previewingDestination) destinationFloor ?: mapFloor else mapFloor
+    var planTab by rememberSaveable(departureFloor, destinationFloor) { mutableIntStateOf(0) }
+    val previewFloor = when (planTab) {
+        1 -> transfer?.floor ?: mapFloor
+        2 -> destinationFloor ?: mapFloor
+        else -> mapFloor
+    }
     // The preview can scroll off screen while the recommendation cards are visible.
-    var openedPlanFloor by rememberSaveable(departureFloor) { mutableStateOf<Int?>(null) }
+    var openedPlanFloor by rememberSaveable(departureFloor, destinationFloor) { mutableStateOf<Int?>(null) }
     var focusedElevatorNumber by rememberSaveable(departureFloor) { mutableStateOf<Int?>(null) }
+    var openedTransfer by rememberSaveable(departureFloor, destinationFloor) { mutableStateOf<TransferMapRoute?>(null) }
     var infoElevatorNumber by rememberSaveable { mutableStateOf<Int?>(null) }
+    var detailLeg by rememberSaveable { mutableStateOf<String?>(null) }
+    fun openDetails(number: Int, via: TransferMapRoute?) {
+        detailLeg = when (number) {
+            via?.first -> departureFloor?.let { "${it.floorLabel()} 탑승 → ${via.floor.floorLabel()} 하차" }
+            via?.second -> destinationFloor?.let { "${via.floor.floorLabel()} 환승 탑승 → ${it.floorLabel()} 하차" }
+            else -> null
+        }
+        infoElevatorNumber = number
+    }
+    fun openMap(floor: Int, focus: Int?) {
+        focusedElevatorNumber = focus
+        openedTransfer = transfer
+        openedPlanFloor = floor
+    }
 
     MapScreenTheme {
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            val windowWidth = LocalWindowInfo.current.containerSize.width
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = GridCells.Fixed(if (LocalDensity.current.fontScale > 1.3f ||
+                    windowWidth < with(LocalDensity.current) { 340.dp.roundToPx() }) 1 else 2),
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -89,26 +126,41 @@ fun HomeScreen(
                         FloorSelector(
                             label = "목적층", selectedFloor = destinationFloor,
                             floors = building310Floors,
-                            onFloorSelected = {
-                                if (it == null) showDestinationPlan = false
-                                viewModel.setDestinationFloor(it)
-                            },
+                            onFloorSelected = viewModel::setDestinationFloor,
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
+                        TextButton(onClick = viewModel::swapRoute, enabled = route.isComplete) {
+                            Text("층 바꾸기 ⇄")
+                        }
+                        if (transfer != null && departureFloor != null && destinationFloor != null) {
+                            TransferRecommendationPanel(
+                                departureFloor, destinationFloor, transfer,
+                                onShowMap = { openMap(transfer.floor, null) },
+                                onShowDetails = { openDetails(it, transfer) },
+                            )
+                        }
+                    }
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
-                                selected = !previewingDestination,
-                                onClick = { showDestinationPlan = false },
+                                selected = planTab == 0 || planTab == 1 && transfer == null,
+                                onClick = { planTab = 0 },
                                 label = { Text("출발층 도면") },
                                 modifier = Modifier.weight(1f),
                             )
+                            if (transfer != null) {
+                                FilterChip(selected = planTab == 1, onClick = { planTab = 1 },
+                                    label = { Text("환승층 도면") }, modifier = Modifier.weight(1f))
+                            }
                             FilterChip(
-                                selected = previewingDestination,
-                                onClick = { showDestinationPlan = true },
+                                selected = planTab == 2,
+                                onClick = { planTab = 2 },
                                 label = { Text("목적층 도면") },
                                 enabled = destinationFloor != null,
                                 modifier = Modifier.weight(1f),
@@ -118,23 +170,23 @@ fun HomeScreen(
                             floor = previewFloor,
                             departureFloor = departureFloor,
                             destinationFloor = destinationFloor,
-                            onExpand = {
-                                focusedElevatorNumber = null
-                                openedPlanFloor = previewFloor
-                            },
-                            onNumberClick = { infoElevatorNumber = it },
+                            onExpand = { openMap(previewFloor, null) },
+                            onNumberClick = { openDetails(it, transfer) },
+                            transfer = transfer,
                         )
                     }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(modifier = Modifier.padding(horizontal = 4.dp)) {
-                        Text("엘리베이터 운행 시연", style = MaterialTheme.typography.titleMedium)
+                        Text("추천 엘리베이터", style = MaterialTheme.typography.titleMedium)
                         Text("모의 운행 · 번호는 앱의 도면 안내용입니다.",
                             style = MaterialTheme.typography.bodySmall)
                         Text(
                             when {
                                 sameFloor -> "출발층과 목적층이 같습니다."
-                                servingElevators.isEmpty() -> "선택한 층에 정차하는 모의 호기가 없습니다."
+                                route.isComplete && recommendations.isEmpty() && transfer == null ->
+                                    "현재 이용 가능한 직행 또는 1회 환승 경로가 없습니다."
+                                servingElevators.isEmpty() -> "두 층을 잇는 직행 호기가 없습니다."
                                 departureFloor == null -> "출발층을 선택하면 모의 호기를 추천합니다."
                                 recommendations.isEmpty() -> "선택한 층에서 이용 가능한 모의 호기가 없습니다."
                                 else -> "이용 가능 ${recommendations.size}대 · 모의 탑승 순서"
@@ -144,29 +196,27 @@ fun HomeScreen(
                     }
                 }
                 items(
-                    items = (availableElevators + servingElevators.filterNot {
-                        it.canBoard(departureFloor, destinationFloor)
-                    }),
+                    items = cardElevators,
                     key = { it.id },
                 ) { elevator ->
-                    val enabled = elevator.canBoard(departureFloor, destinationFloor)
+                    val blocked = elevator.recommendationBlock(departureFloor, destinationFloor, nowMillis)
+                    val enabled = blocked == null
                     val recommendationLabel = when {
                         firstChoice != null && firstChoice.elevator.id == elevator.id ->
                             "우선 추천 · ${firstChoice.pickupLabel()}"
                         enabled && firstChoice != null -> "이용 가능"
+                        blocked != null -> blocked.displayReason()
                         else -> null
                     }
                     val number = elevator.id.removePrefix("mock-elevator-").toIntOrNull()
                     ElevatorCard(
                         elevator = elevator, selected = elevator.id == selectedElevatorId,
-                        enabled = enabled, recommendationLabel = recommendationLabel,
+                        enabled = enabled, nowMillis = nowMillis,
+                        recommendationLabel = recommendationLabel,
                         number = number,
                         showMapButton = number != null && departureFloor != null &&
                             floorPlanMarkers.getValue(mapFloor).any { it.number == number },
-                        onShowOnMap = {
-                            focusedElevatorNumber = number
-                            openedPlanFloor = mapFloor
-                        },
+                        onShowOnMap = { openMap(mapFloor, number) },
                         onClick = {
                             viewModel.selectElevator(elevator.id)
                             onElevatorClick(elevator.id)
@@ -177,13 +227,19 @@ fun HomeScreen(
             }
         }
         openedPlanFloor?.let { initialFloor ->
+            val activeTransfer = openedTransfer?.takeIf { t ->
+                elevators.any { it.id == planElevators.getValue(t.first).mockId && it.canRecommend(departureFloor, t.floor, nowMillis) } &&
+                    elevators.any { it.id == planElevators.getValue(t.second).mockId && it.canRecommend(t.floor, destinationFloor, nowMillis) }
+            }
             FloorPlanViewer(
                 initialFloor = initialFloor,
                 departureFloor = departureFloor,
                 destinationFloor = destinationFloor,
                 focusNumber = focusedElevatorNumber,
-                onNumberClick = { infoElevatorNumber = it },
+                onNumberClick = { openDetails(it, activeTransfer) },
                 onClose = { openedPlanFloor = null },
+                transfer = activeTransfer,
+                routeUnavailable = openedTransfer != null && activeTransfer == null,
             )
         }
         infoElevatorNumber?.let { number ->
@@ -191,6 +247,8 @@ fun HomeScreen(
             PlanElevatorDetails(
                 elevator = plan,
                 status = elevators.firstOrNull { it.id == plan.mockId },
+                nowMillis = nowMillis,
+                transferLeg = detailLeg,
                 servesSelectedTrip = plan.servesTrip(departureFloor, destinationFloor),
                 onClose = { infoElevatorNumber = null },
             )
@@ -204,5 +262,16 @@ private fun ElevatorRecommendation.pickupLabel(): String = when {
     elevator.doorStatus == DoorStatus.OPEN -> "출발층에서 문 열림"
     elevator.doorStatus == DoorStatus.OPENING -> "출발층에서 문 열리는 중"
     else -> "출발층에 있음"
+}
+
+private fun RecommendationBlock.displayReason(): String = when (this) {
+    RecommendationBlock.EMERGENCY_ACCESS_UNCONFIRMED -> "일반 탑승 가능 여부 확인 전"
+    RecommendationBlock.STOP_FLOORS_UNKNOWN -> "정차층 확인 중"
+    RecommendationBlock.UNSERVED_ROUTE -> "선택한 층에 미정차"
+    RecommendationBlock.STALE_OBSERVATION -> "운행 정보 갱신 대기"
+    RecommendationBlock.MAINTENANCE -> "점검 중 · 추천 제외"
+    RecommendationBlock.OUT_OF_SERVICE -> "운행 중지"
+    RecommendationBlock.FULL -> "만차 · 추천 제외"
+    RecommendationBlock.SAME_FLOOR -> "출발층과 목적층이 같음"
 }
 

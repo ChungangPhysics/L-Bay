@@ -69,6 +69,7 @@ private fun BoxScope.FloorPlanDrawing(
     modifier: Modifier = Modifier,
     pan: Offset = Offset.Zero,
     zoom: Float = 1f,
+    transfer: TransferMapRoute? = null,
 ) {
     val filter = planColorFilter(departureFloor, destinationFloor)
     val title = "310관 ${floor.floorLabel()} 안내도"
@@ -79,20 +80,23 @@ private fun BoxScope.FloorPlanDrawing(
         translate(origin.x, origin.y) {
             with(painter) { draw(imageSize, colorFilter = filter) }
         }
+        if (transfer?.floor == floor) drawTransferConnection(transfer, imageSize, origin)
     }
     FloorPlanNumbers(
         floor, departureFloor, destinationFloor, imageSize.width, imageSize.height, onNumberClick, pan,
+        transfer,
     )
 }
 
 @Composable
-fun BuildingFloorPlan(
+internal fun BuildingFloorPlan(
     floor: Int,
     departureFloor: Int?,
     destinationFloor: Int?,
     onExpand: () -> Unit,
     onNumberClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    transfer: TransferMapRoute? = null,
 ) {
     val painter = painterResource(floorPlans.getValue(floor))
     val title = "310관 ${floor.floorLabel()} 안내도"
@@ -108,6 +112,7 @@ fun BuildingFloorPlan(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                PlanListButton(floor, departureFloor, destinationFloor, transfer, onNumberClick)
                 TextButton(onClick = onExpand) { Text("크게 보기") }
             }
             BoxWithConstraints(
@@ -120,10 +125,13 @@ fun BuildingFloorPlan(
                     fitFloorPlan(painter.intrinsicSize.width, painter.intrinsicSize.height,
                         constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()),
                     modifier = Modifier.clickable(onClick = onExpand),
+                    transfer = transfer,
                 )
             }
             Text(
-                if (departureFloor == null || destinationFloor == null)
+                if (transfer?.floor == floor) "${transfer.changeLabel}\n점선은 환승 위치 연결선입니다. 보행 동선은 현장 확인 전입니다."
+                else if (transfer != null) "이중 테두리는 이 층에서 이용할 환승 경로의 호기입니다."
+                else if (departureFloor == null || destinationFloor == null)
                     "현재층과 목적층을 고르면 두 층에 모두 정차하는 엘리베이터가 강조됩니다."
                 else "초록색으로 표시된 엘리베이터는 선택한 두 층에 모두 정차합니다.",
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -134,13 +142,15 @@ fun BuildingFloorPlan(
 }
 
 @Composable
-fun FloorPlanViewer(
+internal fun FloorPlanViewer(
     initialFloor: Int,
     departureFloor: Int?,
     destinationFloor: Int?,
     focusNumber: Int?,
     onNumberClick: (Int) -> Unit,
     onClose: () -> Unit,
+    transfer: TransferMapRoute? = null,
+    routeUnavailable: Boolean = false,
 ) {
     val departureMapFloor = departureFloor ?: 1
     // Browsing a different drawing keeps the trip selection on the home screen intact.
@@ -150,13 +160,30 @@ fun FloorPlanViewer(
     val focusMarker = if (floor == departureMapFloor) {
         floorPlanMarkers.getValue(floor).firstOrNull { it.number == focusNumber }
     } else null
+    val changeMarkers = transfer?.let { route ->
+        floorPlanMarkers.getValue(route.floor).filter { it.number == route.first || it.number == route.second }
+    }.orEmpty()
+    val alight = changeMarkers.firstOrNull()
+    val board = changeMarkers.getOrNull(1)
+    val transferCenter = if (alight != null && board != null) Offset(
+        (alight.xFraction + board.xFraction) / 2 - .5f, (alight.yFraction + board.yFraction) / 2 - .5f,
+    ) else null
+    val transferZoom = if (alight != null && board != null) {
+        val span = maxOf(.01f, abs(alight.xFraction - board.xFraction), abs(alight.yFraction - board.yFraction))
+        (.70f / span).coerceIn(1f, 2f)
+    } else 1f
     val pin = focusMarker?.let { Offset(it.xFraction - 0.5f, it.yFraction - 0.5f) }
+        ?: transferCenter.takeIf { floor == transfer?.floor }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         var scale by rememberSaveable(initialFloor, focusNumber) {
-            mutableFloatStateOf(if (pin == null) 1f else FOCUSED_ZOOM)
+            mutableFloatStateOf(when {
+                focusMarker != null -> FOCUSED_ZOOM
+                floor == transfer?.floor -> transferZoom
+                else -> 1f
+            })
         }
         // Store the center relative to the image so the focus survives a viewport resize.
-        var center by remember(floor, focusMarker) { mutableStateOf(pin ?: Offset.Zero) }
+        var center by remember(floor, pin) { mutableStateOf(pin ?: Offset.Zero) }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
                 Row(
@@ -174,6 +201,7 @@ fun FloorPlanViewer(
                             )
                         }
                     }
+                    PlanListButton(floor, departureFloor, destinationFloor, transfer, onNumberClick)
                     TextButton(onClick = onClose) { Text("닫기") }
                 }
                 Row(
@@ -202,6 +230,31 @@ fun FloorPlanViewer(
                                 departureFloor != null -> "출발층 $floorLabel 보기"
                                 else -> "$floorLabel 도면 보기"
                             })
+                        }
+                    }
+                }
+                if (routeUnavailable) {
+                    Text("운행 상태가 바뀌었습니다. 홈에서 새 경로를 확인하세요.")
+                } else if (transfer != null) {
+                    if (floor == transfer.floor) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(transfer.changeLabel, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            TextButton(onClick = {
+                                scale = transferZoom
+                                center = transferCenter ?: Offset.Zero
+                            }) { Text("연결선 맞추기") }
+                        }
+                        Text("점선은 환승 위치 연결선입니다. 보행 동선은 현장 확인 전입니다.",
+                            style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        TextButton(onClick = {
+                            scale = transferZoom
+                            floor = transfer.floor
+                        }) {
+                            Text("${transfer.floor.floorLabel()} 환승 연결선 보기")
                         }
                     }
                 }
@@ -238,6 +291,7 @@ fun FloorPlanViewer(
                         FloorPlanDrawing(
                             painter, floor, departureFloor, destinationFloor, onNumberClick,
                             fitted * scale, pan = translation(scale), zoom = scale,
+                            transfer = transfer,
                         )
                     }
                 }

@@ -4,66 +4,89 @@ import com.cau.lift.data.model.Direction
 import com.cau.lift.data.model.DoorStatus
 import com.cau.lift.data.model.Elevator
 import com.cau.lift.data.model.OperationStatus
+import com.cau.lift.data.model.PlanElevator
+import com.cau.lift.data.model.building310Floors
 import com.cau.lift.data.model.planElevators
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/** 안내 도면의 정차층을 사용해 위치, 문 상태, 하중을 모의로 갱신한다. */
-class MockElevatorRepository : ElevatorRepository {
-    override fun getElevators(): List<Elevator> = planElevators.values.mapNotNull { plan ->
+private const val PARKED_MILLIS = 6_000L
+private const val FLOOR_TRAVEL_MILLIS = 1_200L
+private const val OBSERVATION_INTERVAL_MILLIS = 500L
+
+/** 안내 도면의 정차층을 따라 움직이는 모의 운행 데이터. */
+class MockElevatorRepository(
+    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val elapsedNanos: () -> Long = System::nanoTime,
+) : ElevatorRepository {
+    private val startedAt = elapsedNanos()
+    private val cycles = planElevators.values.mapNotNull { plan ->
         val stops = plan.stops?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-        val index = plan.number - 1
-        Elevator(
-            id = plan.mockId,
-            currentFloor = stops[index % stops.size],
-            direction = Direction.IDLE,
-            doorStatus = DoorStatus.CLOSED,
-            operationStatus = OperationStatus.NORMAL,
-            loadPercent = index * 17 % 90,
-            destinationFloors = emptyList(),
-            servedFloors = stops,
-        )
+        ElevatorCycle(plan, stops)
+    }
+    override fun getElevators(): List<Elevator> {
+        val elapsedMillis = (elapsedNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L
+        val observationTime = nowMillis()
+        return cycles.map { it.snapshot(elapsedMillis, observationTime) }
     }
 
-    // 화면과 독립된 공급부의 순차 상태 갱신. 점검·운행 중지 호기는 고정한다.
     override fun observeElevators(): Flow<List<Elevator>> = flow {
-        var elevators = getElevators()
-        suspend fun updateNormal(transform: (Elevator) -> Elevator) {
-            elevators = elevators.map { elevator ->
-                if (elevator.operationStatus == OperationStatus.NORMAL) transform(elevator)
-                else elevator
-            }
-            emit(elevators)
-        }
-        emit(elevators)
         while (true) {
-            delay(1500) // 정차
-            updateNormal { it.copy(doorStatus = DoorStatus.OPENING) }
-            delay(1000)
-            updateNormal { it.copy(doorStatus = DoorStatus.OPEN) }
-            delay(2500) // 열린 상태로 대기
-            updateNormal { it.copy(doorStatus = DoorStatus.CLOSING) }
-            delay(1000)
-            updateNormal { it.copy(doorStatus = DoorStatus.CLOSED) }
-            delay(1000) // 문 닫힘을 확인한 뒤 이동
-            updateNormal { elevator ->
-                val next = elevator.servedFloors.firstOrNull { it > elevator.currentFloor }
-                    ?: elevator.servedFloors.first()
-                if (next == elevator.currentFloor) return@updateNormal elevator
-                elevator.copy(
-                    direction = if (next > elevator.currentFloor) Direction.UP else Direction.DOWN,
-                    destinationFloors = listOf(next),
-                )
-            }
-            delay(2500)
-            updateNormal { elevator ->
-                elevator.copy(
-                    currentFloor = elevator.destinationFloors.firstOrNull() ?: elevator.currentFloor,
-                    direction = Direction.IDLE,
-                    destinationFloors = emptyList(),
-                )
-            }
+            emit(getElevators())
+            delay(OBSERVATION_INTERVAL_MILLIS)
         }
+    }
+}
+
+private class ElevatorCycle(private val plan: PlanElevator, private val stops: List<Int>) {
+    // 끝 층에서 건물 반대편으로 건너뛰지 않도록 중간 정차층을 역순으로 이어 붙인다.
+    private val route = stops + stops.drop(1).dropLast(1).asReversed()
+    private val legStarts = route.indices.runningFold(0L) { start, index ->
+        val from = building310Floors.indexOf(route[index])
+        val to = building310Floors.indexOf(route[(index + 1) % route.size])
+        start + PARKED_MILLIS + abs(to - from) * FLOOR_TRAVEL_MILLIS
+    }
+    private val offset = legStarts[(plan.number - 1) % stops.size] + (plan.number - 1) * 500L
+
+    fun snapshot(elapsedMillis: Long, observedAtMillis: Long): Elevator {
+        val phase = (elapsedMillis + offset) % legStarts.last()
+        val leg = legStarts.indexOfLast { it <= phase }
+        val timeIntoLeg = phase - legStarts[leg]
+        val floor = route[leg]
+        val upcoming = (1..minOf(3, route.size - 1)).map { route[(leg + it) % route.size] }
+        val direction = if (timeIntoLeg < PARKED_MILLIS || upcoming.isEmpty()) {
+            Direction.IDLE
+        } else if (upcoming.first() > floor) {
+            Direction.UP
+        } else {
+            Direction.DOWN
+        }
+        val currentFloor = if (direction == Direction.IDLE) floor else {
+            val passedFloors = ((timeIntoLeg - PARKED_MILLIS) / FLOOR_TRAVEL_MILLIS).toInt()
+            val floorIndex = building310Floors.indexOf(floor)
+            val step = if (direction == Direction.UP) passedFloors else -passedFloors
+            building310Floors[floorIndex + step]
+        }
+        val doorStatus = when {
+            timeIntoLeg < 1_000L -> DoorStatus.CLOSED
+            timeIntoLeg < 2_000L -> DoorStatus.OPENING
+            timeIntoLeg < 4_500L -> DoorStatus.OPEN
+            timeIntoLeg < 5_500L -> DoorStatus.CLOSING
+            else -> DoorStatus.CLOSED
+        }
+        val loadVariation = plan.number * 17 + leg * 7
+        return Elevator(
+            id = plan.mockId,
+            currentFloor = currentFloor,
+            direction = direction,
+            doorStatus = doorStatus,
+            operationStatus = OperationStatus.NORMAL,
+            loadPercent = 10 + loadVariation % 76,
+            destinationFloors = upcoming,
+            servedFloors = stops,
+            observedAtMillis = observedAtMillis,
+        )
     }
 }

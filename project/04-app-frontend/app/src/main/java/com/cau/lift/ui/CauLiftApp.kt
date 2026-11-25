@@ -76,6 +76,7 @@ fun CauLiftApp(viewModel: ElevatorViewModel, modifier: Modifier = Modifier) {
                     } else {
                         ElevatorDetailScreen(
                             elevator = elevators.firstOrNull { it.id == elevatorId },
+                            nowMillis = viewModel.nowMillis.collectAsState().value,
                             onBack = { detailElevatorId = null },
                         )
                     }

@@ -9,8 +9,14 @@ data class Elevator(
     val loadPercent: Int?,
     val destinationFloors: List<Int>,
     val servedFloors: List<Int> = emptyList(),
+    val observedAtMillis: Long? = null,
 ) {
     val isFull: Boolean get() = loadPercent != null && loadPercent >= 100
+
+    fun hasFreshObservation(nowMillis: Long): Boolean {
+        val observedAt = observedAtMillis ?: return false
+        return observedAt in 0L..nowMillis && nowMillis - observedAt <= 10_000L
+    }
 
     fun servesRoute(departureFloor: Int?, destinationFloor: Int?): Boolean =
         (departureFloor == null || departureFloor in servedFloors) &&
