@@ -22,10 +22,12 @@ import kotlinx.coroutines.Job
 /** 기본 데이터 소스는 Mock이며 층과 호기는 선택 전까지 null이다. */
 class ElevatorViewModel(
     private val repository: ElevatorRepository = MockElevatorRepository(),
-    clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = { repository.observationNowMillis() ?: System.currentTimeMillis() },
 ) : ViewModel() {
     private val _elevators = MutableStateFlow(repository.getElevators())
     val elevators: StateFlow<List<Elevator>> = _elevators.asStateFlow()
+
+    fun observationNowMillis(): Long = clock()
 
     val nowMillis: StateFlow<Long> = flow {
         while (true) {

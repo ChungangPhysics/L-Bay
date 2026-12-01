@@ -46,9 +46,8 @@ fun HomeScreen(
     val route by viewModel.route.collectAsState()
     val departureFloor = route.departureFloor
     val destinationFloor = route.destinationFloor
-    val now by viewModel.nowMillis.collectAsState()
     // A snapshot can arrive between two clock ticks.
-    val nowMillis = maxOf(now, System.currentTimeMillis())
+    val nowMillis = viewModel.nowMillis.collectAsState().value.let { viewModel.observationNowMillis() }
     val selectedElevatorId by viewModel.selectedElevatorId.collectAsState()
     val sameFloor = departureFloor != null && departureFloor == destinationFloor
     val servingElevators = elevators.filter { it.servesRoute(departureFloor, destinationFloor) }

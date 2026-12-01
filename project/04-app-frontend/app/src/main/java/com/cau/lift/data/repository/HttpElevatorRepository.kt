@@ -5,6 +5,7 @@ import com.cau.lift.data.model.Direction
 import com.cau.lift.data.model.DoorStatus
 import com.cau.lift.data.model.Elevator
 import com.cau.lift.data.model.OperationStatus
+import com.cau.lift.data.model.ServerObservationClock
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.CancellationException
@@ -25,6 +26,22 @@ class HttpElevatorRepository(
     private val onUnauthorized: () -> Unit = {},
 ) : ElevatorRepository {
     private val status = MutableStateFlow("모의 데이터 · 첫 응답 대기")
+    private val observationClock = ServerObservationClock()
+    @Volatile private var latestObservedAt: Long? = null
+    private var lastClockLogElapsed = -1_000L
+
+    @Synchronized
+    override fun observationNowMillis(): Long? {
+        val now = observationClock.nowMillis() ?: return null
+        val elapsed = System.nanoTime() / 1_000_000L
+        val observedAt = latestObservedAt
+        if (observedAt != null && elapsed - lastClockLogElapsed >= 1_000L) {
+            lastClockLogElapsed = elapsed
+            Log.d("ElevatorClock", "observedAtMillis=$observedAt nowMillis=$now " +
+                "ageMillis=${now - observedAt} deviceNowMillis=${System.currentTimeMillis()}")
+        }
+        return now
+    }
     override val connectionStatus = status.asStateFlow()
     override fun getElevators(): List<Elevator> = emptyList()
 
@@ -47,6 +64,7 @@ class HttpElevatorRepository(
     }
 
     private fun fetchElevators(): List<Elevator> {
+        val startedAt = System.nanoTime()
         val connection = URL(BackendConfig.BASE_URL + "/api/v1/elevators")
             .openConnection() as HttpURLConnection
         try {
@@ -61,7 +79,11 @@ class HttpElevatorRepository(
             if (responseCode == 401) onUnauthorized()
             check(responseCode in 200..299) { "운행 조회 실패: HTTP $responseCode" }
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            return parseElevators(body)
+            val elevators = parseElevators(body)
+            observationClock.synchronize(connection.getHeaderFieldDate("Date", -1L),
+                (System.nanoTime() - startedAt) / 1_000_000L)
+            latestObservedAt = elevators.firstOrNull()?.observedAtMillis
+            return elevators
         } finally {
             connection.disconnect()
         }

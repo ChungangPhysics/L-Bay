@@ -72,7 +72,7 @@ fun ElevatorDetailScreen(
                             if (plan?.emergencyLabel != null) {
                                 Text("안내 ${plan.number}번 · 도면상 비상용. 일반 탑승 가능 여부 확인 전")
                             }
-                            val observedNow = maxOf(nowMillis, System.currentTimeMillis())
+                            val observedNow = nowMillis
                             Text(elevator.observationLabel(observedNow), style = MaterialTheme.typography.labelMedium)
                             if (!elevator.hasFreshObservation(observedNow)) {
                                 DetailInfoRow("정차층", formatStopFloors(elevator.servedFloors).ifEmpty { "정보 없음" })

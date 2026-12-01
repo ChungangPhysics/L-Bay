@@ -86,7 +86,7 @@ fun CauLiftApp(
             if (elevatorId != null) {
                 ElevatorDetailScreen(
                     elevator = elevators.firstOrNull { it.id == elevatorId },
-                    nowMillis = viewModel.nowMillis.collectAsState().value,
+                    nowMillis = viewModel.nowMillis.collectAsState().value.let { viewModel.observationNowMillis() },
                     onBack = { detailElevatorId = null },
                     favoriteContent = { FavoriteToggle(elevatorId, favorites) },
                 )
