@@ -17,10 +17,11 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 
 /** 기본 데이터 소스는 Mock이며 층과 호기는 선택 전까지 null이다. */
 class ElevatorViewModel(
-    repository: ElevatorRepository = MockElevatorRepository(),
+    private val repository: ElevatorRepository = MockElevatorRepository(),
     clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val _elevators = MutableStateFlow(repository.getElevators())
@@ -33,10 +34,27 @@ class ElevatorViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), clock())
 
-    init {
-        viewModelScope.launch {
-            repository.observeElevators().collect { _elevators.value = it }
+    val connectionStatus = repository.connectionStatus.stateIn(
+        viewModelScope, SharingStarted.Eagerly, "모의 데이터 · 첫 응답 대기",
+    )
+    private var observationJob: Job? = null
+
+    fun setActive(active: Boolean) {
+        if (!active) {
+            observationJob?.cancel()
+            observationJob = null
+        } else if (observationJob == null) {
+            observationJob = viewModelScope.launch {
+                repository.observeElevators().collect { _elevators.value = it }
+            }
         }
+    }
+
+    fun clearSession() {
+        setActive(false)
+        _elevators.value = emptyList()
+        _selectedElevatorId.value = null
+        _route.value = TripRoute()
     }
 
     private val _route = MutableStateFlow(TripRoute())

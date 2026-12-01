@@ -31,6 +31,7 @@ fun ElevatorDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     nowMillis: Long = System.currentTimeMillis(),
+    favoriteContent: @Composable () -> Unit = {},
 ) {
     MapScreenTheme {
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -53,6 +54,7 @@ fun ElevatorDetailScreen(
                 Text("모의 운행 정보",
                     modifier = Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.labelMedium)
+                favoriteContent()
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(20.dp),

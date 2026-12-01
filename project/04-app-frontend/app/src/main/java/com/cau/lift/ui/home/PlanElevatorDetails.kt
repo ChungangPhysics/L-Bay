@@ -27,6 +27,7 @@ internal fun PlanElevatorDetails(
     transferLeg: String?,
     servesSelectedTrip: Boolean,
     onClose: () -> Unit,
+    favoriteContent: @Composable () -> Unit = {},
 ) {
     AlertDialog(
         onDismissRequest = onClose,
@@ -49,8 +50,9 @@ internal fun PlanElevatorDetails(
                     Text("선택한 두 층에 모두 정차", style = MaterialTheme.typography.bodyMedium)
                 }
                 Text("모의 운행 정보", style = MaterialTheme.typography.titleSmall)
+                favoriteContent()
                 if (status == null) {
-                    Text("운행 정보 없음")
+                    Text("첫 운행 응답 대기 중입니다.")
                 } else if (!status.hasFreshObservation(nowMillis)) {
                     Text(status.observationLabel(nowMillis))
                 } else {

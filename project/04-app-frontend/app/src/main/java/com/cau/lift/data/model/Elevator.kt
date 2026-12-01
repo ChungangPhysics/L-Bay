@@ -15,7 +15,10 @@ data class Elevator(
 
     fun hasFreshObservation(nowMillis: Long): Boolean {
         val observedAt = observedAtMillis ?: return false
-        return observedAt in 0L..nowMillis && nowMillis - observedAt <= 10_000L
+        // 서버와 단말의 작은 시계 차이만 허용한다. 관측 시각 자체와 10초 만료는 유지한다.
+        // 에뮬레이터가 서버보다 약 0.7초 늦으면 응답 사이에 미래 시각으로 제외되던 문제를 방지한다.
+        val ageMillis = nowMillis - observedAt
+        return observedAt >= 0L && ageMillis in -1_000L..10_000L
     }
 
     fun servesRoute(departureFloor: Int?, destinationFloor: Int?): Boolean =

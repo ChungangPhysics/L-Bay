@@ -40,6 +40,7 @@ fun HomeScreen(
     viewModel: ElevatorViewModel,
     modifier: Modifier = Modifier,
     onElevatorClick: (String) -> Unit = {},
+    favoriteContent: @Composable (String) -> Unit = {},
 ) {
     val elevators by viewModel.elevators.collectAsState()
     val route by viewModel.route.collectAsState()
@@ -184,6 +185,9 @@ fun HomeScreen(
                         Text(
                             when {
                                 sameFloor -> "출발층과 목적층이 같습니다."
+                                elevators.isEmpty() -> "첫 운행 응답 대기 중입니다."
+                                elevators.none { it.hasFreshObservation(nowMillis) } ->
+                                    "운행 정보 갱신 지연 · 재조회 대기 중입니다."
                                 route.isComplete && recommendations.isEmpty() && transfer == null ->
                                     "현재 이용 가능한 직행 또는 1회 환승 경로가 없습니다."
                                 servingElevators.isEmpty() -> "두 층을 잇는 직행 호기가 없습니다."
@@ -251,6 +255,9 @@ fun HomeScreen(
                 transferLeg = detailLeg,
                 servesSelectedTrip = plan.servesTrip(departureFloor, destinationFloor),
                 onClose = { infoElevatorNumber = null },
+                favoriteContent = {
+                    elevators.firstOrNull { it.id == plan.mockId }?.let { favoriteContent(it.id) }
+                },
             )
         }
     }

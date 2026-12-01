@@ -5,22 +5,77 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModel
+import android.content.pm.ApplicationInfo
+import com.cau.lift.data.repository.HttpElevatorRepository
+import com.cau.lift.data.repository.MockElevatorRepository
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.cau.lift.ui.theme.CAULiftTheme
-import com.cau.lift.ui.CauLiftApp
 import com.cau.lift.viewmodel.ElevatorViewModel
+import com.cau.lift.viewmodel.AccountViewModel
+import com.cau.lift.viewmodel.FavoritesViewModel
+import com.cau.lift.data.repository.AccountRepository
+import com.cau.lift.data.repository.EncryptedTokenStore
+import com.cau.lift.data.repository.SessionPhase
+import com.cau.lift.ui.account.AccountEntry
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 
 class MainActivity : ComponentActivity() {
+    private val favoritesViewModel: FavoritesViewModel by lazy {
+        ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                @Suppress("UNCHECKED_CAST")
+                return FavoritesViewModel(accountViewModel.repository) as T
+            }
+        })[FavoritesViewModel::class.java]
+    }
+    private val accountViewModel: AccountViewModel by lazy {
+        ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                @Suppress("UNCHECKED_CAST")
+                return AccountViewModel(AccountRepository(EncryptedTokenStore(applicationContext))) as T
+            }
+        })[AccountViewModel::class.java]
+    }
+    private val elevatorViewModel: ElevatorViewModel by lazy {
+        ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                val repository = if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
+                    HttpElevatorRepository(
+                        tokenProvider = accountViewModel.repository::accessToken,
+                        onUnauthorized = accountViewModel.repository::invalidateSession,
+                    ) else MockElevatorRepository()
+                @Suppress("UNCHECKED_CAST")
+                return ElevatorViewModel(repository) as T
+            }
+        })[ElevatorViewModel::class.java]
+    }
+
+    override fun onStop() {
+        elevatorViewModel.setActive(false)
+        super.onStop()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val elevatorViewModel = ViewModelProvider(this)[ElevatorViewModel::class.java]
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                accountViewModel.session.collect { session ->
+                    if (session.phase == SessionPhase.SIGNED_IN) elevatorViewModel.setActive(true)
+                    else elevatorViewModel.clearSession()
+                }
+            }
+        }
         setContent {
             CAULiftTheme {
-                CauLiftApp(viewModel = elevatorViewModel)
+                AccountEntry(accountViewModel, elevatorViewModel, favoritesViewModel)
             }
         }
     }
