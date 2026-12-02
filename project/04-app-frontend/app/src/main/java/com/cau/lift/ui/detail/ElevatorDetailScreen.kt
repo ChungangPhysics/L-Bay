@@ -31,6 +31,7 @@ fun ElevatorDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     nowMillis: Long = System.currentTimeMillis(),
+    favoriteContent: @Composable () -> Unit = {},
 ) {
     MapScreenTheme {
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -53,6 +54,7 @@ fun ElevatorDetailScreen(
                 Text("모의 운행 정보",
                     modifier = Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.labelMedium)
+                favoriteContent()
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(20.dp),
@@ -70,7 +72,7 @@ fun ElevatorDetailScreen(
                             if (plan?.emergencyLabel != null) {
                                 Text("안내 ${plan.number}번 · 도면상 비상용. 일반 탑승 가능 여부 확인 전")
                             }
-                            val observedNow = maxOf(nowMillis, System.currentTimeMillis())
+                            val observedNow = nowMillis
                             Text(elevator.observationLabel(observedNow), style = MaterialTheme.typography.labelMedium)
                             if (!elevator.hasFreshObservation(observedNow)) {
                                 DetailInfoRow("정차층", formatStopFloors(elevator.servedFloors).ifEmpty { "정보 없음" })

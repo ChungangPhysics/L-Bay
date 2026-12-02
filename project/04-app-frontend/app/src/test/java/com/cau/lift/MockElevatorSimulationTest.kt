@@ -96,7 +96,11 @@ class MockElevatorSimulationTest {
         assertTrue(later.all { it.operationStatus == OperationStatus.NORMAL && !it.isFull })
         assertTrue(later.all { it.observedAtMillis == nowMillis && it.hasFreshObservation(nowMillis) })
         assertTrue(first.none { it.hasFreshObservation(nowMillis) })
-        assertFalse(later.first().hasFreshObservation(nowMillis - 1))
+        assertTrue(later.first().hasFreshObservation(nowMillis - 1))
+        assertTrue(later.first().hasFreshObservation(nowMillis - 1_000))
+        assertFalse(later.first().hasFreshObservation(nowMillis - 1_001))
+        assertTrue(later.first().hasFreshObservation(nowMillis + 10_000))
+        assertFalse(later.first().hasFreshObservation(nowMillis + 10_001))
         assertFalse(later.first().copy(observedAtMillis = null).hasFreshObservation(nowMillis))
     }
 
