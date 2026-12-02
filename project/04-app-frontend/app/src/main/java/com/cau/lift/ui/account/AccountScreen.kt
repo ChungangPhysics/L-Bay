@@ -33,12 +33,16 @@ fun AccountScreen(
     form: AccountFormState,
     onSubmit: (String, String) -> Unit,
     onRegistration: (Boolean) -> Unit,
+    onBackToApp: () -> Unit,
+    onRetrySession: (() -> Unit)? = null,
 ) {
     var username by remember(form.registering, form.username) { mutableStateOf(form.username) }
     // 비밀번호는 saved state 및 ViewModel에 보관하지 않는다.
     var password by remember(form.registering) { mutableStateOf("") }
-    BackHandler(enabled = form.registering) {
-        if (!form.busy) onRegistration(false)
+    BackHandler {
+        if (!form.busy) {
+            if (form.registering) onRegistration(false) else onBackToApp()
+        }
     }
     Surface {
         Column(
@@ -86,6 +90,10 @@ fun AccountScreen(
             TextButton(onClick = { onRegistration(!form.registering) }, enabled = !form.busy) {
                 Text(if (form.registering) "로그인으로 돌아가기" else "회원가입")
             }
+            if (onRetrySession != null) {
+                TextButton(onClick = onRetrySession, enabled = !form.busy) { Text("기존 계정 연결 다시 시도") }
+            }
+            TextButton(onClick = onBackToApp, enabled = !form.busy) { Text("로그인 없이 돌아가기") }
         }
     }
 }

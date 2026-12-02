@@ -13,7 +13,7 @@ import org.json.JSONObject
 enum class SessionPhase { CHECKING, SIGNED_OUT, SIGNED_IN, RETRY }
 data class AccountSession(val phase: SessionPhase, val username: String? = null,
     val sessionId: String? = null)
-class AccountRequestException(val statusCode: Int) : IOException("계정 요청 실패: HTTP $statusCode")
+class AccountRequestException(val statusCode: Int, val error: JSONObject? = null) : IOException("계정 요청 실패: HTTP $statusCode")
 
 class AccountRepository(private val tokenStore: EncryptedTokenStore) {
     private val mutableSession = MutableStateFlow(AccountSession(SessionPhase.CHECKING))
@@ -115,7 +115,14 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
             val code = connection.responseCode
             if (code !in 200..299) {
                 if (code == 401 && bearer != null) invalidateIfCurrent(bearer)
-                throw AccountRequestException(code)
+                val error = if (code == 409) try {
+                    connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use {
+                        JSONObject(it.readText()).optJSONObject("error")
+                    }
+                } catch (_: org.json.JSONException) {
+                    null
+                } else null
+                throw AccountRequestException(code, error)
             }
             if (code == 204) return JSONObject()
             val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }

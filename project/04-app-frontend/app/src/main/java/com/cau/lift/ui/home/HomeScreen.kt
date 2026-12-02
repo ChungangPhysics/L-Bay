@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -15,13 +16,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cau.lift.data.model.Course
 import com.cau.lift.data.model.DoorStatus
 import com.cau.lift.data.model.ElevatorRecommendation
 import com.cau.lift.data.model.RecommendationBlock
@@ -31,9 +38,13 @@ import com.cau.lift.data.model.recommendTransfer
 import com.cau.lift.data.model.building310Floors
 import com.cau.lift.data.model.floorLabel
 import com.cau.lift.data.model.floorPlanMarkers
+import com.cau.lift.data.model.nextClassRoute
 import com.cau.lift.data.model.planElevators
 import com.cau.lift.data.model.recommendElevators
+import com.cau.lift.ui.timetable.NextClassCard
+import com.cau.lift.ui.timetable.rememberCampusMinute
 import com.cau.lift.viewmodel.ElevatorViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
@@ -41,11 +52,20 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onElevatorClick: (String) -> Unit = {},
     favoriteContent: @Composable (String) -> Unit = {},
+    courses: List<Course> = emptyList(),
+    onOpenTimetable: () -> Unit = {},
 ) {
     val elevators by viewModel.elevators.collectAsState()
     val route by viewModel.route.collectAsState()
     val departureFloor = route.departureFloor
     val destinationFloor = route.destinationFloor
+    val manualDepartureFloor by viewModel.manualDepartureFloor.collectAsState()
+    val campusMinute = if (courses.isEmpty()) null else rememberCampusMinute()
+    val nextClass = remember(courses, campusMinute) { campusMinute?.let { nextClassRoute(courses, it) } }
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    var appliedClassDestination by rememberSaveable { mutableStateOf<Int?>(null) }
+    val appliedTimetableFloor = destinationFloor?.takeIf { it == appliedClassDestination }
     // A snapshot can arrive between two clock ticks.
     val nowMillis = viewModel.nowMillis.collectAsState().value.let { viewModel.observationNowMillis() }
     val selectedElevatorId by viewModel.selectedElevatorId.collectAsState()
@@ -98,6 +118,7 @@ fun HomeScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(if (LocalDensity.current.fontScale > 1.3f ||
                     windowWidth < with(LocalDensity.current) { 340.dp.roundToPx() }) 1 else 2),
+                state = gridState,
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -113,27 +134,72 @@ fun HomeScreen(
                         }
                     }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        FloorSelector(
-                            label = "현재층 (출발층)", selectedFloor = departureFloor,
-                            floors = building310Floors, onFloorSelected = viewModel::setDepartureFloor,
-                            modifier = Modifier.weight(1f),
-                        )
-                        FloorSelector(
-                            label = "목적층", selectedFloor = destinationFloor,
-                            floors = building310Floors,
-                            onFloorSelected = viewModel::setDestinationFloor,
-                            modifier = Modifier.weight(1f),
+                if (nextClass != null && campusMinute != null) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        NextClassCard(
+                            next = nextClass, campusMinute = campusMinute, manualDepartureFloor = manualDepartureFloor,
+                            onApplyRoute = { floor ->
+                                viewModel.applyClassRoute(floor, nextClass.departureFloor)
+                                appliedClassDestination = floor
+                                // The two preceding items are the heading and this next-class card.
+                                scope.launch { gridState.scrollToItem(2) }
+                            },
+                            onOpenTimetable = onOpenTimetable,
                         )
                     }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FloorSelector(
+                                label = "현재층 (출발층)", selectedFloor = departureFloor,
+                                floors = building310Floors, onFloorSelected = viewModel::setDepartureFloor,
+                                modifier = Modifier.weight(1f),
+                            )
+                            FloorSelector(
+                                label = "목적층", selectedFloor = destinationFloor,
+                                floors = building310Floors,
+                                onFloorSelected = {
+                                    appliedClassDestination = null
+                                    viewModel.setDestinationFloor(it)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (appliedTimetableFloor != null) {
+                            Text(
+                                "수업 목적층 ${appliedTimetableFloor.floorLabel()} 적용",
+                                Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            when {
+                                departureFloor == null -> Text("추천을 보려면 현재층을 선택해 주세요.")
+                                sameFloor -> Text("현재층과 수업 층이 같습니다.")
+                                firstChoice != null -> {
+                                    val elevatorId = firstChoice.elevator.id
+                                    val name = planElevators.values.firstOrNull { it.mockId == elevatorId }
+                                        ?.displayName ?: elevatorId
+                                    Text("모의 우선 추천 · $name · ${firstChoice.pickupLabel()}")
+                                    TextButton(onClick = {
+                                        viewModel.selectElevator(elevatorId)
+                                        onElevatorClick(elevatorId)
+                                    }) { Text("추천 호기 상세") }
+                                }
+                                transfer != null -> Text("모의 환승 · ${transfer.floor.floorLabel()}에서 1회 환승")
+                                elevators.none { it.hasFreshObservation(nowMillis) } -> Text("운행 정보 갱신 대기 중입니다.")
+                                else -> Text("현재 이용 가능한 직행 또는 1회 환승 경로가 없습니다.")
+                            }
+                        }
+                    }
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
-                        TextButton(onClick = viewModel::swapRoute, enabled = route.isComplete) {
+                        TextButton(onClick = {
+                            appliedClassDestination = null
+                            viewModel.swapRoute()
+                        }, enabled = route.isComplete) {
                             Text("층 바꾸기 ⇄")
                         }
                         if (transfer != null && departureFloor != null && destinationFloor != null) {

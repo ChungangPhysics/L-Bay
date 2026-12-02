@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.Button
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -17,36 +19,50 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.cau.lift.ui.detail.ElevatorDetailScreen
 import com.cau.lift.ui.favorites.FavoritesScreen
 import com.cau.lift.ui.home.HomeScreen
-import com.cau.lift.ui.mypage.MyPageScreen
 import com.cau.lift.viewmodel.ElevatorViewModel
 import com.cau.lift.viewmodel.FavoritesViewModel
 import com.cau.lift.ui.favorites.FavoriteToggle
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.MaterialTheme
+import com.cau.lift.ui.timetable.TimetableScreen
+import com.cau.lift.viewmodel.TimetableViewModel
 
-private enum class MainTab(val label: String, val symbol: String) {
+internal enum class MainTab(val label: String, val symbol: String) {
     HOME("엘리베이터", "▯▯"),
+    TIMETABLE("시간표", "▦"),
     FAVORITES("즐겨찾기", "☆"),
-    MY_PAGE("내 정보", "○"),
 }
 
 @Composable
-fun CauLiftApp(
+internal fun CauLiftApp(
     viewModel: ElevatorViewModel,
     favorites: FavoritesViewModel,
-    username: String,
+    timetable: TimetableViewModel,
+    guest: Boolean,
+    initialTab: MainTab,
+    onSignIn: (MainTab) -> Unit,
     logoutBusy: Boolean,
     accountMessage: String?,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
+    var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
     var detailElevatorId by rememberSaveable { mutableStateOf<String?>(null) }
     val elevators by viewModel.elevators.collectAsState()
     val connectionStatus by viewModel.connectionStatus.collectAsState()
     val favoriteSnapshot by favorites.state.collectAsState()
     val favoriteState = favorites.forCurrentSession(favoriteSnapshot)
+    val scheduleSnapshot by timetable.state.collectAsState()
+    val schedule = timetable.forCurrentSession(scheduleSnapshot)
+    val favoriteAction: @Composable (String) -> Unit = { id ->
+        if (guest) {
+            TextButton(onClick = { onSignIn(MainTab.FAVORITES) }) { Text("로그인하고 즐겨찾기 저장") }
+        } else FavoriteToggle(id, favorites)
+    }
 
     BackHandler(enabled = detailElevatorId != null || selectedTab != MainTab.HOME) {
         if (detailElevatorId != null) {
@@ -88,22 +104,40 @@ fun CauLiftApp(
                     elevator = elevators.firstOrNull { it.id == elevatorId },
                     nowMillis = viewModel.nowMillis.collectAsState().value.let { viewModel.observationNowMillis() },
                     onBack = { detailElevatorId = null },
-                    favoriteContent = { FavoriteToggle(elevatorId, favorites) },
+                    favoriteContent = { favoriteAction(elevatorId) },
                 )
             } else when (selectedTab) {
                 MainTab.HOME -> {
                     HomeScreen(
                         viewModel = viewModel,
                         onElevatorClick = { detailElevatorId = it },
-                        favoriteContent = { FavoriteToggle(it, favorites) },
+                        favoriteContent = favoriteAction,
+                        courses = schedule.courses,
+                        onOpenTimetable = { selectedTab = MainTab.TIMETABLE },
                     )
                 }
-                MainTab.FAVORITES -> FavoritesScreen(
+                MainTab.TIMETABLE -> TimetableScreen(
+                    courses = schedule.courses, busy = schedule.busy, message = schedule.message,
+                    canImport = schedule.canImport, onImport = timetable::importGuest,
+                    onSave = timetable::save, onDelete = timetable::delete, onRefresh = timetable::refresh,
+                    guest = guest, onSignIn = { onSignIn(MainTab.TIMETABLE) },
+                    loaded = schedule.loaded,
+                    colorSlots = schedule.colorSlots,
+                    timeConflict = schedule.timeConflict,
+                    onDismissTimeConflict = timetable::dismissTimeConflict,
+                )
+                MainTab.FAVORITES -> if (guest) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("즐겨찾기", style = MaterialTheme.typography.headlineSmall)
+                        Text("로그인하면 자주 쓰는 호기와 메모를 저장할 수 있습니다.")
+                        Button(onClick = { onSignIn(MainTab.FAVORITES) }) { Text("로그인") }
+                    }
+                } else FavoritesScreen(
                     state = favoriteState, elevators = elevators,
                     onOpen = { detailElevatorId = it }, onRefresh = favorites::refresh,
                     onUpdateLabel = favorites::updateLabel, onDelete = favorites::delete,
+                    logoutBusy = logoutBusy, logoutMessage = accountMessage, onLogout = onLogout,
                 )
-                MainTab.MY_PAGE -> MyPageScreen(username, logoutBusy, accountMessage, onLogout)
             }
         }
     }

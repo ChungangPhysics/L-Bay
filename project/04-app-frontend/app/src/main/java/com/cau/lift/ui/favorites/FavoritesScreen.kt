@@ -1,12 +1,15 @@
 package com.cau.lift.ui.favorites
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -16,10 +19,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.cau.lift.data.model.Elevator
 import com.cau.lift.data.model.Favorite
 import com.cau.lift.viewmodel.FavoritesState
+
+// 짧은 목록에서는 마지막 항목을 화면 아래에 놓고, 긴 목록에서는 함께 스크롤한다.
+private object FavoritesListArrangement : Arrangement.Vertical {
+    override val spacing = 12.dp
+
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        with(Arrangement.spacedBy(spacing)) { arrange(totalSize, sizes, outPositions) }
+        if (sizes.isNotEmpty()) outPositions[sizes.lastIndex] = totalSize - sizes.last()
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,6 +44,9 @@ fun FavoritesScreen(
     onRefresh: () -> Unit,
     onUpdateLabel: (String, String?) -> Unit,
     onDelete: (String) -> Unit,
+    logoutBusy: Boolean,
+    logoutMessage: String?,
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var favoriteBeingEdited by remember { mutableStateOf<Favorite?>(null) }
@@ -41,7 +58,7 @@ fun FavoritesScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = FavoritesListArrangement,
         ) {
             item {
                 Text("즐겨찾기", style = MaterialTheme.typography.headlineSmall)
@@ -66,6 +83,14 @@ fun FavoritesScreen(
                     onEditMemo = { favoriteBeingEdited = favorite },
                     onDelete = { onDelete(favorite.elevatorId) },
                 )
+            }
+            item(key = "logout") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    logoutMessage?.let { Text(it) }
+                    OutlinedButton(onClick = onLogout, enabled = !logoutBusy, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (logoutBusy) "로그아웃 중…" else "로그아웃")
+                    }
+                }
             }
         }
     }

@@ -15,13 +15,15 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from simulator import IDS, snapshot
+from simulator import FLOORS, IDS, snapshot
 
 USERNAME = re.compile(r"[a-zA-Z0-9_.-]{3,32}")
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
 FAVORITE_PATH = re.compile(r"/api/v1/favorites/(mock-elevator-[0-9]+)")
+COURSE_PATH = re.compile(r"/api/v1/courses/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})")
 SESSION_SECONDS = 24 * 60 * 60
 MAX_BODY = 4096
+MAX_COURSE_BODY = 32 * 1024
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
@@ -39,6 +41,12 @@ CREATE TABLE IF NOT EXISTS favorites (
   elevator_id TEXT NOT NULL,
   label TEXT,
   PRIMARY KEY (user_id, elevator_id)
+);
+CREATE TABLE IF NOT EXISTS courses (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  course_id TEXT NOT NULL,
+  course_json TEXT NOT NULL,
+  PRIMARY KEY (user_id, course_id)
 );
 """
 
@@ -79,6 +87,75 @@ def favorite_label(data, *, optional=False):
     return label
 
 
+def course_text(value, field, minimum, maximum):
+    if isinstance(value, str):
+        value = value.strip()
+        if minimum <= len(value) <= maximum and not re.search(r"[\ud800-\udfff]", value):
+            return value
+    raise ApiError(400, "invalid_course", f"{field} must be a string of {minimum}–{maximum} characters.")
+
+
+def parse_course(course_id, data):
+    if set(data) - {"name", "professor", "meetings"}:
+        raise ApiError(400, "invalid_course", "Unexpected course field.")
+    name = course_text(data.get("name"), "name", 1, 80)
+    professor = course_text(data.get("professor", ""), "professor", 0, 80)
+    rows = data.get("meetings")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 16:
+        raise ApiError(400, "invalid_course", "Provide 1–16 meetings.")
+    meetings = []
+    for row in rows:
+        if not isinstance(row, dict) or set(row) - {"day", "startMinute", "endMinute", "place", "floor"}:
+            raise ApiError(400, "invalid_course", "Invalid meeting fields.")
+        day, start, end = (row.get(key) for key in ("day", "startMinute", "endMinute"))
+        if type(day) is not int or day not in range(1, 8):
+            raise ApiError(400, "invalid_course", "day must be an ISO weekday (1–7).")
+        if type(start) is not int or type(end) is not int or not 0 <= start < end <= 1440:
+            raise ApiError(400, "invalid_course", "Meeting times must satisfy 0 <= startMinute < endMinute <= 1440.")
+        floor = row.get("floor")
+        if floor is not None and (type(floor) is not int or floor not in FLOORS):
+            raise ApiError(400, "invalid_course", "floor must be null or a floor in building 310.")
+        place = course_text(row.get("place", ""), "place", 0, 120)
+        if any(m["day"] == day and start < m["endMinute"] and m["startMinute"] < end for m in meetings):
+            raise ApiError(400, "invalid_course", "Meetings for this course overlap.")
+        meetings.append({"day": day, "startMinute": start, "endMinute": end, "place": place, "floor": floor})
+    return {"id": course_id, "name": name, "professor": professor, "meetings": meetings}
+
+
+def put_course(db, uid, course, create_only):
+    # Reserve the writer before reading, so concurrent inserts see the latest timetable.
+    db.execute("BEGIN IMMEDIATE")
+    course_id = course["id"]
+    previous = db.execute("SELECT course_json FROM courses WHERE user_id=? AND course_id=?",
+                          (uid, course_id)).fetchone()
+    if previous and create_only:
+        raise ApiError(409, "course_exists", "Course already exists.")
+    old_meetings = json.loads(previous["course_json"])["meetings"] if previous else []
+    old_times = {(m["day"], m["startMinute"], m["endMinute"]) for m in old_meetings}
+    new_times = [(m["day"], m["startMinute"], m["endMinute"]) for m in course["meetings"]]
+    changed_times = [slot for slot in new_times if slot not in old_times]
+    if changed_times:
+        rows = db.execute("SELECT course_json FROM courses WHERE user_id=? AND course_id<>? ORDER BY course_id",
+                          (uid, course_id))
+        for row in rows:
+            existing = json.loads(row["course_json"])
+            for day, start, end in changed_times:
+                for meeting in existing["meetings"]:
+                    overlap_start = max(start, meeting["startMinute"])
+                    overlap_end = min(end, meeting["endMinute"])
+                    if day == meeting["day"] and overlap_start < overlap_end:
+                        return 409, {"error": {
+                            "code": "course_time_conflict",
+                            "message": "Course time overlaps an existing course.",
+                            "conflict": {"courseName": existing["name"], "day": day,
+                                         "startMinute": overlap_start, "endMinute": overlap_end},
+                        }}
+    db.execute("INSERT INTO courses(user_id,course_id,course_json) VALUES(?,?,?) "
+               "ON CONFLICT(user_id,course_id) DO UPDATE SET course_json=excluded.course_json",
+               (uid, course_id, json.dumps(course, ensure_ascii=False)))
+    return 200, {"course": course}
+
+
 class App:
     def __init__(self, db_path):
         self.db_path = Path(db_path)
@@ -113,7 +190,7 @@ class App:
             raise ApiError(401, "unauthorized", "A valid bearer token is required.")
         return user, digest
 
-    def handle(self, method, path, headers, get_body):
+    def handle(self, method, path, headers, get_body, query=""):
         if path == "/api/v1/health" and method == "GET":
             return 200, {"status": "ok", "mode": "simulation"}
         if path == "/api/v1/elevators" and method == "GET":
@@ -156,9 +233,12 @@ class App:
                 self.auth_slots.release()
 
         favorite = FAVORITE_PATH.fullmatch(path)
+        course = COURSE_PATH.fullmatch(path)
         valid = ((path, method) in {("/api/v1/me", "GET"), ("/api/v1/auth/logout", "POST"),
-                                    ("/api/v1/favorites", "GET"), ("/api/v1/favorites", "POST")}
-                 or (favorite and method in {"PATCH", "DELETE"}))
+                                    ("/api/v1/favorites", "GET"), ("/api/v1/favorites", "POST"),
+                                    ("/api/v1/courses", "GET")}
+                 or (favorite and method in {"PATCH", "DELETE"})
+                 or (course and method in {"PUT", "DELETE"}))
         if not valid:
             raise ApiError(404, "not_found", "Endpoint not found.")
         with closing(self.connect()) as db, db:
@@ -169,6 +249,18 @@ class App:
             if path == "/api/v1/auth/logout":
                 db.execute("DELETE FROM sessions WHERE token_hash=?", (digest,))
                 return 204, None
+            if path == "/api/v1/courses":
+                rows = db.execute("SELECT course_json FROM courses WHERE user_id=? ORDER BY course_id", (uid,))
+                return 200, {"courses": [json.loads(row["course_json"]) for row in rows]}
+            if course:
+                course_id = course.group(1)
+                if method == "DELETE":
+                    db.execute("DELETE FROM courses WHERE user_id=? AND course_id=?", (uid, course_id))
+                    return 204, None
+                if query not in ("", "createOnly=true", "createOnly=false"):
+                    raise ApiError(400, "invalid_query", "Use createOnly=true or omit the query.")
+                value = parse_course(course_id, get_body(MAX_COURSE_BODY))
+                return put_course(db, uid, value, query == "createOnly=true")
             if path == "/api/v1/favorites" and method == "GET":
                 rows = db.execute(
                     "SELECT elevator_id AS elevatorId, label FROM favorites WHERE user_id=? "
@@ -213,15 +305,15 @@ class Handler(BaseHTTPRequestHandler):
         # Do not log request URLs, user credentials, tokens or body.
         return
 
-    def body(self):
+    def body(self, max_size=MAX_BODY):
         if self.headers.get_content_type() != "application/json":
             raise ApiError(415, "unsupported_content_type", "Use application/json.")
         raw = self.headers.get("Content-Length", "")
         if not re.fullmatch(r"[0-9]{1,10}", raw):
             raise ApiError(400, "invalid_body", "A valid Content-Length is required.")
         size = int(raw)
-        if not 0 < size <= MAX_BODY:
-            raise ApiError(413, "invalid_size", "JSON body must be 1–4096 bytes.")
+        if not 0 < size <= max_size:
+            raise ApiError(413, "invalid_size", f"JSON body must be 1–{max_size} bytes.")
         try:
             data = json.loads(self.rfile.read(size).decode("utf-8"))
         except (ValueError, RecursionError):
@@ -232,8 +324,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def dispatch(self):
         try:
-            path = urlsplit(self.path).path
-            status, data = self.server.app.handle(self.command, path, self.headers, self.body)
+            url = urlsplit(self.path)
+            status, data = self.server.app.handle(self.command, url.path, self.headers, self.body, url.query)
         except ApiError as e:
             status, data = e.status, {"error": {"code": e.code, "message": e.message}}
         except ValueError:
@@ -259,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-    do_GET = do_POST = do_PATCH = do_DELETE = dispatch
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = dispatch
 
 
 def make_server(host, port, db_path):

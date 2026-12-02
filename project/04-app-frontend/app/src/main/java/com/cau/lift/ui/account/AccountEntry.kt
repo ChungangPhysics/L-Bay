@@ -1,11 +1,8 @@
 package com.cau.lift.ui.account
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,28 +16,39 @@ import com.cau.lift.viewmodel.AccountViewModel
 import com.cau.lift.viewmodel.ElevatorViewModel
 import com.cau.lift.viewmodel.FavoritesViewModel
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.cau.lift.ui.MainTab
+import com.cau.lift.viewmodel.TimetableViewModel
 
 @Composable
-fun AccountEntry(account: AccountViewModel, elevator: ElevatorViewModel, favorites: FavoritesViewModel) {
+fun AccountEntry(account: AccountViewModel, elevator: ElevatorViewModel, favorites: FavoritesViewModel, timetable: TimetableViewModel) {
     val session by account.session.collectAsState()
     val form by account.form.collectAsState()
-    when (session.phase) {
-        SessionPhase.SIGNED_IN -> key(session.sessionId) { CauLiftApp(
-            viewModel = elevator, favorites = favorites, username = session.username.orEmpty(),
-            logoutBusy = form.busy, accountMessage = form.message, onLogout = account::logout,
-        ) }
-        SessionPhase.SIGNED_OUT -> AccountScreen(form, account::authenticate, account::showRegistration)
-        SessionPhase.CHECKING, SessionPhase.RETRY -> Surface {
-            Column(
-                modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(if (session.phase == SessionPhase.CHECKING) "저장된 세션 확인 중…"
-                    else "세션을 확인할 수 없습니다. 연결을 확인하고 다시 시도해 주세요.")
-                if (session.phase == SessionPhase.RETRY) {
-                    Button(onClick = { account.retrySession() }, enabled = !form.busy) { Text("재시도") }
-                }
-            }
+    var loginOpen by rememberSaveable(session.phase) { mutableStateOf(false) }
+    var returnTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
+    val guest = session.phase != SessionPhase.SIGNED_IN
+
+    if (session.phase == SessionPhase.CHECKING) {
+        Surface(Modifier.fillMaxSize()) {
+            Text("저장된 세션 확인 중…", Modifier.safeDrawingPadding().padding(24.dp))
         }
+    } else if (guest && loginOpen) {
+        AccountScreen(form, account::authenticate, account::showRegistration,
+            onBackToApp = { loginOpen = false },
+            onRetrySession = if (session.phase == SessionPhase.RETRY) account::retrySession else null)
+    } else key(session.sessionId) {
+        CauLiftApp(
+            viewModel = elevator, favorites = favorites, timetable = timetable, guest = guest,
+            initialTab = returnTab,
+            onSignIn = { tab ->
+                returnTab = tab
+                account.showRegistration(false)
+                loginOpen = true
+            },
+            logoutBusy = form.busy, accountMessage = form.message,
+            onLogout = { returnTab = MainTab.HOME; account.logout() },
+        )
     }
 }

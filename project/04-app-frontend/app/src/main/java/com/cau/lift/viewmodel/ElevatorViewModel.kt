@@ -56,19 +56,31 @@ class ElevatorViewModel(
         setActive(false)
         _elevators.value = emptyList()
         _selectedElevatorId.value = null
+        _manualDepartureFloor.value = null
         _route.value = TripRoute()
     }
 
     private val _route = MutableStateFlow(TripRoute())
     val route: StateFlow<TripRoute> = _route.asStateFlow()
 
+    private val _manualDepartureFloor = MutableStateFlow<Int?>(null)
+    val manualDepartureFloor: StateFlow<Int?> = _manualDepartureFloor.asStateFlow()
+
     private val _selectedElevatorId = MutableStateFlow<String?>(null)
     val selectedElevatorId: StateFlow<String?> = _selectedElevatorId.asStateFlow()
 
     fun setDepartureFloor(floor: Int?) {
         if (floor == null || floor in building310Floors) {
+            _manualDepartureFloor.value = floor
             _route.update { it.copy(departureFloor = floor) }
         }
+    }
+
+    fun applyClassRoute(destinationFloor: Int, previousClassFloor: Int?) {
+        if (destinationFloor !in building310Floors) return
+        val departureFloor = _manualDepartureFloor.value ?: previousClassFloor?.takeIf { it in building310Floors }
+        _selectedElevatorId.value = null
+        _route.value = TripRoute(departureFloor, destinationFloor)
     }
 
     fun setDestinationFloor(floor: Int?) {
@@ -78,8 +90,10 @@ class ElevatorViewModel(
     }
 
     fun swapRoute() {
-        _route.update {
-            if (it.isComplete) TripRoute(it.destinationFloor, it.departureFloor) else it
+        val current = _route.value
+        if (current.isComplete) {
+            _manualDepartureFloor.value = current.destinationFloor
+            _route.value = TripRoute(current.destinationFloor, current.departureFloor)
         }
     }
 
