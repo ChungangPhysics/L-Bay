@@ -1,3 +1,4 @@
+from contextlib import closing
 import http.client
 import json
 from pathlib import Path
@@ -126,7 +127,7 @@ class HttpTests(unittest.TestCase):
 
     def test_persistence_and_token_expiry(self):
         token = self.new_user()
-        with sqlite3.connect(self.db_path) as db:
+        with closing(sqlite3.connect(self.db_path)) as db:
             salt, digest = db.execute("SELECT salt,password_hash FROM users").fetchone()
             stored = db.execute("SELECT token_hash FROM sessions").fetchone()[0]
             self.assertEqual(len(salt), 16)
@@ -137,7 +138,7 @@ class HttpTests(unittest.TestCase):
         self.stop_server()
         self.start_server()
         self.assertEqual(self.request("GET", "/favorites", token=token)[1]["favorites"][0]["elevatorId"], "mock-elevator-12")
-        with sqlite3.connect(self.db_path) as db:
+        with closing(sqlite3.connect(self.db_path)) as db, db:
             db.execute("UPDATE sessions SET expires_at = 0")
         self.assertEqual(self.request("GET", "/me", token=token)[0], 401)
 
