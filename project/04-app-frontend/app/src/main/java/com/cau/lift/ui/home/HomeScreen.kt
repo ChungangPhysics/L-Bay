@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.cau.lift.ui.components.PrimaryActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -182,10 +183,10 @@ fun HomeScreen(
                                     val name = planElevators.values.firstOrNull { it.mockId == elevatorId }
                                         ?.displayName ?: elevatorId
                                     Text("모의 우선 추천 · $name · ${firstChoice.pickupLabel()}")
-                                    TextButton(onClick = {
+                                    PrimaryActionButton(text = "추천 호기 상세", onClick = {
                                         viewModel.selectElevator(elevatorId)
                                         onElevatorClick(elevatorId)
-                                    }) { Text("추천 호기 상세") }
+                                    })
                                 }
                                 transfer != null -> Text("모의 환승 · ${transfer.floor.floorLabel()}에서 1회 환승")
                                 elevators.none { it.hasFreshObservation(nowMillis) } -> Text("운행 정보 갱신 대기 중입니다.")

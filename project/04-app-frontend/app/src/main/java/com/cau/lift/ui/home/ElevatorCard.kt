@@ -49,7 +49,6 @@ fun ElevatorCard(
 ) {
     val accent = if (enabled) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.onSurfaceVariant
-    val highlighted = enabled && (selected || elevator.direction == Direction.IDLE)
 
     Card(
         onClick = onClick,
@@ -58,14 +57,13 @@ fun ElevatorCard(
         colors = CardDefaults.cardColors(
             containerColor = when {
                 !enabled -> MaterialTheme.colorScheme.surfaceVariant
-                selected -> MaterialTheme.colorScheme.primaryContainer
+                selected -> MaterialTheme.colorScheme.secondaryContainer
                 else -> MaterialTheme.colorScheme.surface
             },
         ),
         border = BorderStroke(
-            width = if (highlighted) 2.dp else 1.dp,
-            color = if (highlighted) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outline,
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outline,
         ),
     ) {
         Column(

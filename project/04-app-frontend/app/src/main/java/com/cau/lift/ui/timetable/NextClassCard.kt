@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import com.cau.lift.ui.components.PrimaryActionButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +51,7 @@ internal fun NextClassCard(
     val destination = meeting.routeFloor
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(if (ongoing) "진행 중인 수업" else "다음 수업", style = MaterialTheme.typography.labelLarge)
@@ -77,7 +77,10 @@ internal fun NextClassCard(
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
-                Button(onClick = { onApplyRoute(destination) }) { Text("수업 경로 적용") }
+                PrimaryActionButton(
+                    text = "수업 경로 적용",
+                    onClick = { onApplyRoute(destination) },
+                )
             }
         }
     }

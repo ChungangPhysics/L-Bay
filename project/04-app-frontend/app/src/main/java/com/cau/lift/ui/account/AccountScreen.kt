@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.cau.lift.ui.components.PrimaryActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -84,9 +84,12 @@ fun AccountScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             )
             form.message?.let { Text(it) }
-            Button(onClick = { onSubmit(username, password) }, enabled = !form.busy) {
-                Text(if (form.busy) "처리 중…" else if (form.registering) "가입하기" else "로그인")
-            }
+            PrimaryActionButton(
+                text = if (form.busy) "처리 중…" else if (form.registering) "가입하기" else "로그인",
+                onClick = { onSubmit(username, password) },
+                enabled = !form.busy,
+                modifier = Modifier.fillMaxWidth(),
+            )
             TextButton(onClick = { onRegistration(!form.registering) }, enabled = !form.busy) {
                 Text(if (form.registering) "로그인으로 돌아가기" else "회원가입")
             }

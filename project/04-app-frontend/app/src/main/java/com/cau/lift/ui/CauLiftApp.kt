@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.Button
+import com.cau.lift.ui.components.PrimaryActionButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -130,7 +130,7 @@ internal fun CauLiftApp(
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("즐겨찾기", style = MaterialTheme.typography.headlineSmall)
                         Text("로그인하면 자주 쓰는 호기와 메모를 저장할 수 있습니다.")
-                        Button(onClick = { onSignIn(MainTab.FAVORITES) }) { Text("로그인") }
+                        PrimaryActionButton(text = "로그인", onClick = { onSignIn(MainTab.FAVORITES) })
                     }
                 } else FavoritesScreen(
                     state = favoriteState, elevators = elevators,

@@ -11,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.cau.lift.data.model.floorLabel
 
@@ -24,7 +23,8 @@ internal fun TransferRecommendationPanel(
     onShowDetails: (Int) -> Unit,
 ) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFE4F3EA), contentColor = Color(0xFF164B32)) {
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("모의 추천 · 환승 1회", style = MaterialTheme.typography.labelLarge)
             Text("${departure.floorLabel()} → ${transfer.floor.floorLabel()} → ${destination.floorLabel()}",

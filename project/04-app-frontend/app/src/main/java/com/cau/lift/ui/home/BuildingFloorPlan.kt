@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -113,7 +114,19 @@ internal fun BuildingFloorPlan(
             ) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 PlanListButton(floor, departureFloor, destinationFloor, transfer, onNumberClick)
-                TextButton(onClick = onExpand) { Text("크게 보기") }
+                TextButton(
+                    onClick = onExpand,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(android.R.drawable.ic_menu_zoom),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("크게 보기")
+                }
             }
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth()

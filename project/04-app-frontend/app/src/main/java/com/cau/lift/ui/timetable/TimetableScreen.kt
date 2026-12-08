@@ -15,7 +15,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -77,8 +80,21 @@ fun TimetableScreen(
                 ) {
                     Text("시간표", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                     TextButton(onClick = onRefresh, enabled = !busy) { Text("새로고침") }
-                    Button(onClick = { editingId = UUID.randomUUID().toString() }, enabled = canEdit) {
-                        Text("수업 추가")
+                    FilledTonalButton(
+                        onClick = { editingId = UUID.randomUUID().toString() },
+                        enabled = canEdit,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Text("＋", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.width(8.dp))
+                        Text("수업 추가", style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 if (loaded) {

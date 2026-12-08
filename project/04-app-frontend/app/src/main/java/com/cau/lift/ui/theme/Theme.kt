@@ -1,6 +1,5 @@
 package com.cau.lift.ui.theme
 
-import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -9,35 +8,66 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = FreshGreen,
+    onPrimary = DeepGreen,
+    primaryContainer = FreshGreen,
+    onPrimaryContainer = DeepGreen,
+    secondary = PastelLime,
+    onSecondary = DeepGreen,
+    secondaryContainer = Color(0xFF344D32),
+    onSecondaryContainer = PastelLime,
+    tertiary = Color(0xFFACD6BF),
+    onTertiary = DeepGreen,
+    tertiaryContainer = Color(0xFF2C4F3F),
+    onTertiaryContainer = Color(0xFFD2EFDD),
+    background = Color(0xFF111A14),
+    onBackground = Color(0xFFE1EBDF),
+    surface = Color(0xFF111A14),
+    onSurface = Color(0xFFE1EBDF),
+    surfaceVariant = Color(0xFF354238),
+    onSurfaceVariant = Color(0xFFC0CDBF),
+    outline = Color(0xFF8B9B8B),
+    outlineVariant = Color(0xFF424F44),
+    inverseSurface = Color(0xFFE1EBDF),
+    inverseOnSurface = DeepGreen,
+    inversePrimary = GreenAction,
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    primary = GreenAction,
     onPrimary = Color.White,
+    primaryContainer = FreshGreen,
+    onPrimaryContainer = DeepGreen,
+    secondary = Color(0xFF4C653D),
     onSecondary = Color.White,
+    secondaryContainer = PastelLime,
+    onSecondaryContainer = DeepGreen,
+    tertiary = Color(0xFF39654F),
     onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    tertiaryContainer = Color(0xFFD2EFDD),
+    onTertiaryContainer = DeepGreen,
+    background = Color(0xFFF8FCF5),
+    onBackground = DeepGreen,
+    surface = Color(0xFFF8FCF5),
+    onSurface = DeepGreen,
+    surfaceVariant = Color(0xFFECF2E6),
+    onSurfaceVariant = Color(0xFF48554A),
+    outline = Color(0xFF758373),
+    outlineVariant = Color(0xFFC5D1BE),
+    inverseSurface = Color(0xFF253428),
+    inverseOnSurface = Color(0xFFE1EBDF),
+    inversePrimary = FreshGreen,
 )
 
 @Composable
 fun CAULiftTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
