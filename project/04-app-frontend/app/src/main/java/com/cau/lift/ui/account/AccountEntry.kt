@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.cau.lift.ui.MainTab
 import com.cau.lift.viewmodel.TimetableViewModel
+import com.cau.lift.viewmodel.RecoveryAction
 
 @Composable
 fun AccountEntry(account: AccountViewModel, elevator: ElevatorViewModel, favorites: FavoritesViewModel, timetable: TimetableViewModel) {
@@ -34,9 +35,12 @@ fun AccountEntry(account: AccountViewModel, elevator: ElevatorViewModel, favorit
         Surface(Modifier.fillMaxSize()) {
             Text("저장된 세션 확인 중…", Modifier.safeDrawingPadding().padding(24.dp))
         }
+    } else if ((!guest || loginOpen) && (form.recoveryAction != null || form.issuedCode != null)) {
+        RecoveryScreen(form, guest, account::resetPassword, account::replaceRecoveryCode, account::closeRecovery)
     } else if (guest && loginOpen) {
         AccountScreen(form, account::authenticate, account::showRegistration,
             onBackToApp = { loginOpen = false },
+            onFindPassword = { username -> account.openRecovery(RecoveryAction.RESET_PASSWORD, username) },
             onRetrySession = if (session.phase == SessionPhase.RETRY) account::retrySession else null)
     } else key(session.sessionId) {
         CauLiftApp(
@@ -49,6 +53,10 @@ fun AccountEntry(account: AccountViewModel, elevator: ElevatorViewModel, favorit
             },
             logoutBusy = form.busy, accountMessage = form.message,
             onLogout = { returnTab = MainTab.HOME; account.logout() },
+            onManageRecoveryCode = {
+                returnTab = MainTab.FAVORITES
+                account.openRecovery(RecoveryAction.REPLACE_CODE)
+            },
         )
     }
 }

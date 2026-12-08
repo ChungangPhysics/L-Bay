@@ -47,7 +47,21 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
 
     suspend fun register(username: String, password: String) = withContext(Dispatchers.IO) {
         request("/api/v1/auth/register", "POST", credentials(username, password))
-        Unit
+            .optString("recoveryCode").takeIf { it.isNotBlank() }
+    }
+
+    suspend fun resetPassword(username: String, recoveryCode: String, newPassword: String) = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("username", username).put("recoveryCode", recoveryCode)
+            .put("newPassword", newPassword)
+        request("/api/v1/auth/password-reset", "POST", body).getString("recoveryCode")
+    }
+
+    suspend fun replaceRecoveryCode(password: String): String {
+        val bearer = accessToken() ?: throw AccountRequestException(401)
+        val result = authenticatedRequest("/api/v1/auth/recovery-code", "POST", bearer,
+            JSONObject().put("password", password))
+        if (bearer != accessToken()) throw CancellationException("세션이 변경되었습니다.")
+        return result.getString("recoveryCode")
     }
 
     suspend fun login(username: String, password: String) = withContext(Dispatchers.IO) {

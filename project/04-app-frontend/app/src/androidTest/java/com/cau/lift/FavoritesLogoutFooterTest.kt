@@ -36,6 +36,8 @@ class FavoritesLogoutFooterTest {
         showFavorites(emptyList()) { logoutCalls++ }
 
         compose.onNodeWithText("저장된 즐겨찾기가 없습니다.").assertIsDisplayed()
+        compose.onNodeWithText("이메일로 문의하기").assertIsDisplayed()
+        compose.onNodeWithText("비밀번호 복구 코드 관리").assertIsDisplayed()
         val listBounds = compose.onNodeWithTag("favorites-viewport").fetchSemanticsNode().boundsInRoot
         val logout = compose.onNodeWithText("로그아웃").assertIsDisplayed()
         val buttonBounds = logout.fetchSemanticsNode().boundsInRoot
@@ -72,6 +74,7 @@ class FavoritesLogoutFooterTest {
                         logoutBusy = false,
                         logoutMessage = null,
                         onLogout = onLogout,
+                        onManageRecoveryCode = {},
                     )
                 }
             }

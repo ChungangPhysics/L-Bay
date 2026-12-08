@@ -304,6 +304,56 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/me", token="x")[0], 401)
         self.assertEqual(self.request("GET", "/missing")[0], 404)
 
+    def test_recovery_code_is_single_use_and_reset_preserves_account_data(self):
+        status, signup = self.signup()
+        self.assertEqual(status, 201)
+        code = signup["recoveryCode"]
+        self.assertRegex(code, r"^(?:[A-F0-9]{4}-){7}[A-F0-9]{4}$")
+        with closing(sqlite3.connect(self.db_path)) as db:
+            self.assertEqual(db.execute("SELECT code_hash FROM recovery_codes").fetchone()[0],
+                             token_hash(code.replace("-", "")))
+        first = self.login()[1]["accessToken"]
+        second = self.login()[1]["accessToken"]
+        self.request("POST", "/favorites", {"elevatorId": "mock-elevator-2"}, first)
+        payload = {"username": "DEMO_USER", "recoveryCode": code.lower().replace("-", " "),
+                   "newPassword": "updated-password"}
+        for invalid in ({"username": "unknown"}, {"recoveryCode": "0" * 32}, {"recoveryCode": None}):
+            status, body = self.request("POST", "/auth/password-reset", {**payload, **invalid})
+            self.assertEqual((status, body["error"]["code"]), (400, "invalid_recovery_code"))
+        self.assertEqual(self.request("POST", "/auth/password-reset", {**payload, "newPassword": "short"})[0], 400)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            attempts = [pool.submit(self.request, "POST", "/auth/password-reset", payload) for _ in range(2)]
+            results = [attempt.result() for attempt in attempts]
+        self.assertEqual(sorted(status for status, _ in results), [200, 400])
+        next_code = next(body["recoveryCode"] for status, body in results if status == 200)
+        self.assertNotEqual(next_code, code)
+        for token in (first, second):
+            self.assertEqual(self.request("GET", "/me", token=token)[0], 401)
+        self.assertEqual(self.login()[0], 401)
+        token = self.login(password=payload["newPassword"])[1]["accessToken"]
+        self.assertEqual(self.request("GET", "/favorites", token=token)[1]["favorites"][0]["elevatorId"],
+                         "mock-elevator-2")
+        self.assertEqual(self.request("POST", "/auth/password-reset", {**payload, "recoveryCode": next_code})[0], 200)
+
+    def test_existing_user_can_enroll_and_rotate_only_with_session_and_password(self):
+        token = self.new_user()
+        self.stop_server()
+        with closing(sqlite3.connect(self.db_path)) as db, db:
+            db.execute("DROP TABLE recovery_codes")
+        self.start_server()
+        path = "/auth/recovery-code"
+        password = {"password": "example-test-only"}
+        self.assertEqual(self.request("POST", path, password)[0], 401)
+        self.assertEqual(self.request("POST", path, {"password": "wrong-password"}, token)[0], 403)
+        status, first = self.request("POST", path, password, token)
+        self.assertEqual(status, 200)
+        status, second = self.request("POST", path, password, token)
+        self.assertEqual(status, 200)
+        reset = {"username": "demo_user", "newPassword": "after-legacy-reset", **first}
+        self.assertEqual(self.request("POST", "/auth/password-reset", reset)[0], 400)
+        self.assertEqual(self.request("POST", "/auth/password-reset", {**reset, **second})[0], 200)
+        self.assertEqual(self.login(password=reset["newPassword"])[0], 200)
+
 
 if __name__ == "__main__":
     unittest.main()

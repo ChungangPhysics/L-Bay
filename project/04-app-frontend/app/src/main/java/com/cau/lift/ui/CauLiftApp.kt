@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import com.cau.lift.ui.components.PrimaryActionButton
+import com.cau.lift.ui.components.SupportEmailButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -48,6 +49,7 @@ internal fun CauLiftApp(
     logoutBusy: Boolean,
     accountMessage: String?,
     onLogout: () -> Unit,
+    onManageRecoveryCode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
@@ -131,12 +133,14 @@ internal fun CauLiftApp(
                         Text("즐겨찾기", style = MaterialTheme.typography.headlineSmall)
                         Text("로그인하면 자주 쓰는 호기와 메모를 저장할 수 있습니다.")
                         PrimaryActionButton(text = "로그인", onClick = { onSignIn(MainTab.FAVORITES) })
+                        SupportEmailButton()
                     }
                 } else FavoritesScreen(
                     state = favoriteState, elevators = elevators,
                     onOpen = { detailElevatorId = it }, onRefresh = favorites::refresh,
                     onUpdateLabel = favorites::updateLabel, onDelete = favorites::delete,
                     logoutBusy = logoutBusy, logoutMessage = accountMessage, onLogout = onLogout,
+                    onManageRecoveryCode = onManageRecoveryCode,
                 )
             }
         }

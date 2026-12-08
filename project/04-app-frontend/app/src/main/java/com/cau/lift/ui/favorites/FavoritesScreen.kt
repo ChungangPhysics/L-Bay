@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.cau.lift.data.model.Elevator
 import com.cau.lift.data.model.Favorite
 import com.cau.lift.viewmodel.FavoritesState
+import com.cau.lift.ui.components.SupportEmailButton
 
 // 짧은 목록에서는 마지막 항목을 화면 아래에 놓고, 긴 목록에서는 함께 스크롤한다.
 private object FavoritesListArrangement : Arrangement.Vertical {
@@ -47,6 +48,7 @@ fun FavoritesScreen(
     logoutBusy: Boolean,
     logoutMessage: String?,
     onLogout: () -> Unit,
+    onManageRecoveryCode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var favoriteBeingEdited by remember { mutableStateOf<Favorite?>(null) }
@@ -86,6 +88,10 @@ fun FavoritesScreen(
             }
             item(key = "logout") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SupportEmailButton(Modifier.fillMaxWidth())
+                    TextButton(onClick = onManageRecoveryCode, enabled = !logoutBusy, modifier = Modifier.fillMaxWidth()) {
+                        Text("비밀번호 복구 코드 관리")
+                    }
                     logoutMessage?.let { Text(it) }
                     OutlinedButton(onClick = onLogout, enabled = !logoutBusy, modifier = Modifier.fillMaxWidth()) {
                         Text(if (logoutBusy) "로그아웃 중…" else "로그아웃")

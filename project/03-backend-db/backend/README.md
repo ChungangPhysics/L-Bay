@@ -31,8 +31,10 @@ Windows PowerShell에서는 `curl.exe`를 사용할 수 있습니다. 시연 계
 | --- | --- | --- | --- |
 | GET /health | 없음 | 없음 | 200 `{status, mode}` |
 | GET /elevators | 없음 | 없음 | 200 `{buildingId, source, simulated, elevators}` |
-| POST /auth/register | 없음 | `{username, password}` | 201 `{user:{id,username}}` |
+| POST /auth/register | 없음 | `{username, password}` | 201 `{user:{id,username},recoveryCode}` |
 | POST /auth/login | 없음 | `{username, password}` | 200 `{accessToken,tokenType,expiresIn,user}` |
+| POST /auth/recovery-code | 필요 | `{password}` | 200 `{recoveryCode}` |
+| POST /auth/password-reset | 없음 | `{username,recoveryCode,newPassword}` | 200 `{recoveryCode}` |
 | GET /me | 필요 | 없음 | 200 `{user:{id,username}}` |
 | POST /auth/logout | 필요 | 없음 | 204. 현재 토큰만 폐기 |
 | GET /favorites | 필요 | 없음 | 200 `{favorites:[{elevatorId,label}]}` |
@@ -46,7 +48,15 @@ Windows PowerShell에서는 `curl.exe`를 사용할 수 있습니다. 시연 계
 - 아이디는 영문·숫자·`_`·`.`·`-` 3–32자, 대소문자를 구분하지 않습니다. 비밀번호는 8–128자, 즐겨찾기 이름은 1–40자 또는 null입니다.
 - 잘못된 JSON이나 필드는 400, 잘못된 로그인·만료·로그아웃 토큰은 401, 다른 계정의 즐겨찾기 또는 없는 항목은 404, 중복 아이디·즐겨찾기는 409입니다.
 - 로그인 토큰은 24시간 유효합니다. 비밀번호는 무작위 salt와 scrypt 해시로, 토큰은 SHA-256 해시로 SQLite에 저장합니다. 운행 데이터 조회에 로그인은 필요하지 않습니다.
-- 이 서버는 기본적으로 로컬에만 바인딩되는 수업 시연용입니다. 인터넷에 공개하지 마세요. 별도 배포 시 TLS, 요청 제한과 운영 서버 구성이 필요합니다. 비밀번호 초기화와 학교 SSO는 구현하지 않았습니다.
+- 이 서버는 기본적으로 로컬에만 바인딩되는 수업 시연용입니다. 인터넷에 공개하지 마세요. 별도 배포 시 TLS, 요청 제한과 운영 서버 구성이 필요합니다.
+
+### 비밀번호 찾기
+
+가입 시 발급되는 일회용 복구 코드를 비밀번호 관리자 등 안전한 곳에 보관합니다. 서버는 무작위 128비트 코드의 SHA-256 해시만 저장합니다. 코드는 16진수 네 글자씩 여덟 묶음으로 표시하며, 입력 시 대소문자·공백·하이픈을 허용합니다.
+
+기존 계정은 로그인 후 현재 비밀번호로 `POST /auth/recovery-code`를 호출해 처음 발급받을 수 있습니다. 재발급하면 이전 코드는 바로 만료됩니다. 계정에 유효한 복구 코드가 없고 비밀번호도 잊은 경우에는 본인을 확인할 수 없어 재설정할 수 없습니다.
+
+비밀번호를 잊었을 때는 아이디, 보관한 코드, 새 비밀번호로 `POST /auth/password-reset`을 호출합니다. 성공하면 서버가 기존 코드를 소모하고 모든 기기의 로그인 세션을 종료합니다. 응답에 담긴 새 복구 코드를 보관한 뒤 새 비밀번호로 로그인합니다. 즐겨찾기와 시간표는 계정에 유지됩니다. 코드가 틀렸거나 이미 사용됐거나 해당 아이디가 없으면 동일한 400 `invalid_recovery_code`로 응답합니다.
 
 ### 시간표
 

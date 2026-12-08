@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   expires_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS recovery_codes (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  code_hash BLOB NOT NULL
+);
 CREATE TABLE IF NOT EXISTS favorites (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   elevator_id TEXT NOT NULL,
@@ -64,14 +68,23 @@ def token_hash(token):
     return hashlib.sha256(token.encode("ascii")).digest()
 
 
+def issue_recovery_code(db, uid):
+    key = secrets.token_hex(16).upper()
+    db.execute("INSERT INTO recovery_codes(user_id,code_hash) VALUES(?,?) "
+               "ON CONFLICT(user_id) DO UPDATE SET code_hash=excluded.code_hash",
+               (uid, token_hash(key)))
+    return "-".join(key[i:i + 4] for i in range(0, len(key), 4))
+
+
+def valid_password(value):
+    return isinstance(value, str) and 8 <= len(value) <= 128 and value.isprintable()
+
+
 def credentials(data):
     if set(data) != {"username", "password"}:
         raise ApiError(400, "invalid_credentials", "Provide username and password.")
     u, p = data["username"], data["password"]
-    if (
-        not isinstance(u, str) or not USERNAME.fullmatch(u) or not isinstance(p, str)
-        or not 8 <= len(p) <= 128 or not p.isprintable()
-    ):
+    if not isinstance(u, str) or not USERNAME.fullmatch(u) or not valid_password(p):
         raise ApiError(400, "invalid_credentials", "Use a 3–32 character username and an 8–128 character password.")
     return u, p
 
@@ -190,6 +203,38 @@ class App:
             raise ApiError(401, "unauthorized", "A valid bearer token is required.")
         return user, digest
 
+    def reset_password(self, db, data):
+        if set(data) != {"username", "recoveryCode", "newPassword"}:
+            raise ApiError(400, "invalid_credentials", "Provide username, recoveryCode and newPassword.")
+        username, password = credentials({"username": data["username"], "password": data["newPassword"]})
+        key = data["recoveryCode"]
+        if isinstance(key, str):
+            key = key.replace("-", "").replace(" ", "")
+        if not isinstance(key, str) or not re.fullmatch(r"[a-fA-F0-9]{32}", key):
+            raise ApiError(400, "invalid_recovery_code", "Incorrect username or recovery code.")
+
+        # Consume, replace and revoke in one transaction, even under parallel requests.
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT u.id,r.code_hash FROM users u JOIN recovery_codes r ON r.user_id=u.id "
+                         "WHERE u.username=?", (username,)).fetchone()
+        if not row or not hmac.compare_digest(row["code_hash"], token_hash(key.upper())):
+            raise ApiError(400, "invalid_recovery_code", "Incorrect username or recovery code.")
+        uid = row["id"]
+        salt = secrets.token_bytes(16)
+        db.execute("UPDATE users SET salt=?,password_hash=? WHERE id=?", (salt, password_hash(password, salt), uid))
+        db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+        return 200, {"recoveryCode": issue_recovery_code(db, uid)}
+
+    def rotate_recovery_code(self, db, header, data):
+        db.execute("BEGIN IMMEDIATE")
+        user, _ = self.authenticate(header, db)
+        if set(data) != {"password"} or not valid_password(data["password"]):
+            raise ApiError(403, "invalid_password", "Incorrect current password.")
+        row = db.execute("SELECT salt,password_hash FROM users WHERE id=?", (user["id"],)).fetchone()
+        if not hmac.compare_digest(row["password_hash"], password_hash(data["password"], row["salt"])):
+            raise ApiError(403, "invalid_password", "Incorrect current password.")
+        return 200, {"recoveryCode": issue_recovery_code(db, user["id"])}
+
     def handle(self, method, path, headers, get_body, query=""):
         if path == "/api/v1/health" and method == "GET":
             return 200, {"status": "ok", "mode": "simulation"}
@@ -200,12 +245,18 @@ class App:
                 "buildingId": "cau-310", "source": "simulation", "simulated": True,
                 "elevators": snapshot(elapsed_ms, now_ms),
             }
-        if path in ("/api/v1/auth/register", "/api/v1/auth/login") and method == "POST":
-            username, password = credentials(get_body())
+        if method == "POST" and path in ("/api/v1/auth/register", "/api/v1/auth/login",
+                                          "/api/v1/auth/password-reset", "/api/v1/auth/recovery-code"):
+            data = get_body()
             if not self.auth_slots.acquire(blocking=False):
                 raise ApiError(429, "busy", "Retry shortly.")
             try:
                 with closing(self.connect()) as db, db:
+                    if path.endswith("/password-reset"):
+                        return self.reset_password(db, data)
+                    if path.endswith("/recovery-code"):
+                        return self.rotate_recovery_code(db, headers.get("Authorization"), data)
+                    username, password = credentials(data)
                     if path.endswith("/register"):
                         salt = secrets.token_bytes(16)
                         hashed = password_hash(password, salt)
@@ -216,7 +267,8 @@ class App:
                             )
                         except sqlite3.IntegrityError:
                             raise ApiError(409, "username_taken", "Username is already in use.") from None
-                        return 201, {"user": {"id": cur.lastrowid, "username": username}}
+                        return 201, {"user": {"id": cur.lastrowid, "username": username},
+                                     "recoveryCode": issue_recovery_code(db, cur.lastrowid)}
                     row = db.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
                     candidate = password_hash(password, row["salt"] if row else self.dummy_salt)
                     if not row or not hmac.compare_digest(candidate, row["password_hash"]):
@@ -224,7 +276,12 @@ class App:
                     token = secrets.token_urlsafe(32)
                     now = int(time.time())
                     db.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
-                    db.execute("INSERT INTO sessions VALUES(?,?,?)", (token_hash(token), row["id"], now + SESSION_SECONDS))
+                    # A concurrent reset may revoke the password between verification and this write.
+                    session = db.execute("INSERT INTO sessions(token_hash,user_id,expires_at) "
+                                         "SELECT ?,id,? FROM users WHERE id=? AND password_hash=?",
+                                         (token_hash(token), now + SESSION_SECONDS, row["id"], candidate))
+                    if not session.rowcount:
+                        raise ApiError(401, "invalid_login", "Incorrect username or password.")
                     return 200, {
                         "accessToken": token, "tokenType": "Bearer", "expiresIn": SESSION_SECONDS,
                         "user": {"id": row["id"], "username": row["username"]},
