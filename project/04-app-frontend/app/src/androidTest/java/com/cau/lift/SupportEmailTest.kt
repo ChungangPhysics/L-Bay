@@ -28,7 +28,7 @@ class SupportEmailTest {
             val intent = requireNotNull(draft)
             assertEquals(Intent.ACTION_SENDTO, intent.action)
             val mail = MailTo.parse(intent.dataString)
-            assertEquals("ooooo123@cau.ac.kr", mail.to)
+            assertEquals("admin@example.com", mail.to)
             assertEquals("CAU Lift 문의사항", mail.subject)
             val expectedBody = "[문의 내용]\r\n\r\n\r\n" +
                 "[관련 화면 또는 기능 (선택)]\r\n\r\n\r\n" +
@@ -44,7 +44,7 @@ class SupportEmailTest {
     fun offersAddressWhenEmailAppIsUnavailable() {
         showButton { throw ActivityNotFoundException() }
         compose.onNodeWithText("이메일로 문의하기").performClick()
-        compose.onNodeWithText("ooooo123@cau.ac.kr", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("admin@example.com", substring = true).assertIsDisplayed()
         compose.onNodeWithText("주소 복사").assertIsDisplayed()
     }
 

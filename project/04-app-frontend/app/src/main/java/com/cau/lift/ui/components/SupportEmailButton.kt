@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 
-private const val SupportAddress = "ooooo123@cau.ac.kr"
+private const val SupportAddress = "admin@example.com"
 private const val SupportSubject = "CAU Lift 문의사항"
 private const val SupportBody = "[문의 내용]\r\n\r\n\r\n" +
     "[관련 화면 또는 기능 (선택)]\r\n\r\n\r\n" +
