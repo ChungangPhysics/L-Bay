@@ -18,13 +18,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 
 private const val SupportAddress = "ooooo123@cau.ac.kr"
-private const val SupportSubject = "[L-Bay] 앱 이용 문의"
+private const val SupportSubject = "CAU Lift 문의사항"
+private const val SupportBody = "[문의 내용]\r\n\r\n\r\n" +
+    "[관련 화면 또는 기능 (선택)]\r\n\r\n\r\n" +
+    "[오류 재현 방법 (선택)]\r\n"
 
 internal fun supportEmailIntent(): Intent {
-    val uri = "mailto:$SupportAddress?subject=${Uri.encode(SupportSubject)}".toUri()
-    return Intent(Intent.ACTION_SENDTO, uri)
+    val uri = "mailto:$SupportAddress?subject=${Uri.encode(SupportSubject)}&body=${Uri.encode(SupportBody)}"
+    return Intent(Intent.ACTION_SENDTO, uri.toUri())
         .putExtra(Intent.EXTRA_EMAIL, arrayOf(SupportAddress))
         .putExtra(Intent.EXTRA_SUBJECT, SupportSubject)
+        .putExtra(Intent.EXTRA_TEXT, SupportBody)
 }
 
 @Composable
@@ -42,7 +46,7 @@ internal fun SupportEmailButton(modifier: Modifier = Modifier) {
         AlertDialog(
             onDismissRequest = { showAddress = false },
             title = { Text("문의 이메일 주소") },
-            text = { Text("이 기기에서 메일 앱을 열 수 없습니다. 아래 주소로 문의해 주세요.\n\n$SupportAddress") },
+            text = { Text("메일 앱을 열 수 없습니다. 아래 주소를 복사해 사용 중인 웹메일에서 문의를 보내 주세요.\n\n$SupportAddress") },
             confirmButton = {
                 TextButton(onClick = {
                     context.getSystemService(ClipboardManager::class.java)
