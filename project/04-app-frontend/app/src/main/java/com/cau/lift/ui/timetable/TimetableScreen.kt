@@ -129,7 +129,13 @@ fun TimetableScreen(
                         Spacer(Modifier.size(12.dp).background(colors.fill, CircleShape).border(1.dp, colors.outline, CircleShape))
                         Text(course.name, style = MaterialTheme.typography.titleMedium)
                     }
-                    if (course.professor.isNotBlank()) Text(course.professor, style = MaterialTheme.typography.bodyMedium)
+                    if (course.professor.isNotBlank()) {
+                        Text(
+                            course.professor,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     course.meetings.forEach { MeetingSummary(it) }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = { editingId = course.id }, enabled = canEdit) { Text("수정") }

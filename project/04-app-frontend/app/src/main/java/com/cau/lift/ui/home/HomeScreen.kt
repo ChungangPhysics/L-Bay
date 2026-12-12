@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -120,20 +119,12 @@ fun HomeScreen(
                 columns = GridCells.Fixed(if (LocalDensity.current.fontScale > 1.3f ||
                     windowWidth < with(LocalDensity.current) { 340.dp.roundToPx() }) 1 else 2),
                 state = gridState,
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 20.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Surface(color = MaterialTheme.colorScheme.primary) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text("CAU lift", style = MaterialTheme.typography.headlineMedium)
-                            Text("310관", style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
+                    HomeHeader()
                 }
                 if (nextClass != null && campusMinute != null) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
@@ -245,7 +236,7 @@ fun HomeScreen(
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(modifier = Modifier.padding(horizontal = 4.dp)) {
-                        Text("추천 엘리베이터", style = MaterialTheme.typography.titleMedium)
+                        Text("추천 엘리베이터", style = MaterialTheme.typography.titleLarge)
                         Text("모의 운행 · 번호는 앱의 도면 안내용입니다.",
                             style = MaterialTheme.typography.bodySmall)
                         Text(

@@ -3,12 +3,15 @@ package com.cau.lift.ui.account
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import com.cau.lift.ui.components.PrimaryActionButton
@@ -31,6 +34,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.cau.lift.viewmodel.AccountFormState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccountScreen(
     form: AccountFormState,
@@ -55,19 +59,19 @@ fun AccountScreen(
             if (form.registering) onRegistration(false) else onBackToApp()
         }
     }
-    Surface {
+    Surface(color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth()
-                    .verticalScroll(rememberScrollState()).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("CAU lift", style = MaterialTheme.typography.headlineLarge)
-                Text(if (form.registering) "회원가입" else "로그인",
-                    style = MaterialTheme.typography.headlineSmall)
+                AccountHeader(if (form.registering) "회원가입" else "로그인")
                 OutlinedTextField(
                     value = username, onValueChange = { username = it },
                     label = { Text("아이디") }, singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     isError = form.registering && form.usernameError != null,
                     supportingText = if (form.registering) {
                         {
@@ -82,6 +86,7 @@ fun AccountScreen(
                 OutlinedTextField(
                     value = password, onValueChange = { password = it },
                     label = { Text("비밀번호") }, singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     isError = form.registering && form.passwordError != null,
                     supportingText = if (form.registering) {
                         {
@@ -101,6 +106,7 @@ fun AccountScreen(
                     OutlinedTextField(
                         value = confirmation, onValueChange = { confirmation = it },
                         label = { Text("비밀번호 확인") }, singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         isError = error != null,
                         supportingText = error?.let { { Text(it) } },
                         enabled = !form.busy, modifier = Modifier.fillMaxWidth(),
@@ -118,16 +124,25 @@ fun AccountScreen(
                     enabled = !form.busy,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(onClick = { onRegistration(!form.registering) }, enabled = !form.busy) {
-                    Text(if (form.registering) "로그인으로 돌아가기" else "회원가입")
-                }
-                if (!form.registering) {
-                    TextButton(onClick = { onFindPassword(username) }, enabled = !form.busy) { Text("비밀번호 찾기") }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                ) {
+                    TextButton(onClick = { onRegistration(!form.registering) }, enabled = !form.busy) {
+                        Text(if (form.registering) "로그인으로 돌아가기" else "회원가입")
+                    }
+                    if (!form.registering) {
+                        TextButton(onClick = { onFindPassword(username) }, enabled = !form.busy) { Text("비밀번호 찾기") }
+                    }
                 }
                 if (onRetrySession != null) {
                     TextButton(onClick = onRetrySession, enabled = !form.busy) { Text("기존 계정 연결 다시 시도") }
                 }
-                TextButton(onClick = onBackToApp, enabled = !form.busy) { Text("로그인 없이 돌아가기") }
+                TextButton(
+                    onClick = onBackToApp,
+                    enabled = !form.busy,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) { Text("로그인 없이 돌아가기") }
             }
             if (!form.registering) {
                 SupportEmailButton(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))

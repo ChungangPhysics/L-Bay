@@ -92,7 +92,7 @@ internal fun WeeklyTimetable(
             days.forEach { day ->
                 val label = weekdayLabel(day.day)
                 Box(
-                    Modifier.weight(1f).heightIn(min = 28.dp).semantics {
+                    Modifier.weight(1f).heightIn(min = 34.dp).semantics {
                         heading()
                         contentDescription = label
                     },
@@ -120,7 +120,7 @@ internal fun WeeklyTimetable(
                             timeLabel(hour * 60),
                             modifier = Modifier.align(Alignment.TopEnd)
                                 .offset(y = hourHeight * (hour - timetableHours.first)).height(labelHeight)
-                                .wrapContentHeight().padding(end = 4.dp),
+                                .wrapContentHeight().padding(end = 7.dp),
                             style = axisStyle,
                             maxLines = 1, softWrap = false, color = colors.onSurfaceVariant,
                         )

@@ -1,17 +1,19 @@
 package com.cau.lift.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Arrangement
-import com.cau.lift.ui.components.PrimaryActionButton
-import com.cau.lift.ui.components.SupportEmailButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -20,9 +22,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.cau.lift.R
 import com.cau.lift.ui.detail.ElevatorDetailScreen
 import com.cau.lift.ui.favorites.FavoritesScreen
+import com.cau.lift.ui.favorites.GuestFavoritesScreen
 import com.cau.lift.ui.home.HomeScreen
 import com.cau.lift.viewmodel.ElevatorViewModel
 import com.cau.lift.viewmodel.FavoritesViewModel
@@ -32,10 +37,10 @@ import androidx.compose.material3.MaterialTheme
 import com.cau.lift.ui.timetable.TimetableScreen
 import com.cau.lift.viewmodel.TimetableViewModel
 
-internal enum class MainTab(val label: String, val symbol: String) {
-    HOME("엘리베이터", "▯▯"),
-    TIMETABLE("시간표", "▦"),
-    FAVORITES("즐겨찾기", "☆"),
+internal enum class MainTab(val label: String, @DrawableRes val iconRes: Int) {
+    HOME("엘리베이터", R.drawable.ic_tab_elevator),
+    TIMETABLE("시간표", R.drawable.ic_tab_calendar),
+    FAVORITES("즐겨찾기", R.drawable.ic_tab_favorite),
 }
 
 @Composable
@@ -78,8 +83,19 @@ internal fun CauLiftApp(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
             Column {
-                Text(connectionStatus)
-                NavigationBar {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ) {
+                    Text(
+                        text = connectionStatus,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     MainTab.values().forEach { tab ->
                         NavigationBarItem(
                             selected = selectedTab == tab,
@@ -87,7 +103,7 @@ internal fun CauLiftApp(
                                 selectedTab = tab
                                 detailElevatorId = null
                             },
-                            icon = { Text(tab.symbol) },
+                            icon = { Icon(painterResource(tab.iconRes), contentDescription = null) },
                             label = { Text(tab.label) },
                         )
                     }
@@ -129,12 +145,7 @@ internal fun CauLiftApp(
                     onDismissTimeConflict = timetable::dismissTimeConflict,
                 )
                 MainTab.FAVORITES -> if (guest) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("즐겨찾기", style = MaterialTheme.typography.headlineSmall)
-                        Text("로그인하면 자주 쓰는 호기와 메모를 저장할 수 있습니다.")
-                        PrimaryActionButton(text = "로그인", onClick = { onSignIn(MainTab.FAVORITES) })
-                        SupportEmailButton()
-                    }
+                    GuestFavoritesScreen(onSignIn = { onSignIn(MainTab.FAVORITES) })
                 } else FavoritesScreen(
                     state = favoriteState, elevators = elevators,
                     onOpen = { detailElevatorId = it }, onRefresh = favorites::refresh,
