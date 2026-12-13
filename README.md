@@ -1,12 +1,25 @@
-# CAU lift
+<p align="center">
+  <img src="project/04-app-frontend/app/src/main/res/mipmap-xxxhdpi/cau_lift.webp" width="112" alt="CAU lift 앱 아이콘">
+</p>
+<h1 align="center">CAU lift</h1>
+<p align="center"><strong>Team L-BAY</strong><br>
+중앙대학교 310관 엘리베이터 경로 안내 Android 앱</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&amp;logoColor=white" alt="Kotlin">
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?logo=jetpackcompose&amp;logoColor=white" alt="Jetpack Compose">
+  <img src="https://img.shields.io/badge/Material%203-6750A4" alt="Material 3">
+  <img src="https://img.shields.io/badge/Python-3776AB?logo=python&amp;logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&amp;logoColor=white" alt="SQLite">
+</p>
+<p align="center">
+  <a href="apk/CAU-lift-v1.0.apk"><strong>시연용 APK 다운로드</strong></a>
+</p>
 
-CAU lift는 중앙대학교 310관에서 출발층과 목적층에 맞는 엘리베이터를 찾는 Android 앱입니다. B6~12층 도면에서 호기 위치를 확인하고, 다음 수업의 강의실 층을 목적층으로 설정할 수 있습니다. 시연판의 운행 정보는 Python 서버에서 생성한 모의 데이터입니다.
+## 프로젝트 소개
 
-![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)
-![Material 3](https://img.shields.io/badge/Material%203-6750A4)
-![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+CAU lift는 중앙대학교 310관에서 출발층과 목적층에 맞는 엘리베이터를 찾는 Android 앱입니다. B6~12층 도면에서 호기 위치를 확인하고, 다음 수업의 강의실 층을 목적층으로 설정할 수 있습니다.
+
+> 시연판에 표시되는 현재층, 운행 방향, 문 상태는 **Python 서버가 생성한 시뮬레이션 데이터**입니다. 실제 엘리베이터 운행 데이터는 사용하지 않습니다.
 
 ## 주요 기능
 
@@ -17,7 +30,113 @@ CAU lift는 중앙대학교 310관에서 출발층과 목적층에 맞는 엘리
 
 ## 앱 화면
 
-앱 스크린샷은 [docs/screenshots/](docs/screenshots/)에 추가합니다.
+### 홈과 층 선택
+
+<table align="center">
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/home.webp" width="240" alt="홈에서 출발층과 목적층 선택 화면"><br>
+      홈에서 출발층과 목적층 선택
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/elevator-status-list.webp" width="240" alt="호기별 운행 상태 확인 화면"><br>
+      호기별 운행 상태 확인
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/route-floor-selection.webp" width="240" alt="경로 검색을 위한 층 선택 화면"><br>
+      경로 검색을 위한 층 선택
+    </td>
+  </tr>
+</table>
+
+### 경로 추천과 층별 도면
+
+<table align="center">
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/direct-recommendation.webp" width="240" alt="직행 가능한 호기 확인 화면"><br>
+      직행 가능한 호기 확인
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/floor-plan-departure.webp" width="240" alt="출발층 도면에서 탑승 위치 확인 화면"><br>
+      출발층 도면에서 탑승 위치 확인
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/floor-plan-destination.webp" width="240" alt="목적층 도면에서 하차 위치 확인 화면"><br>
+      목적층 도면에서 하차 위치 확인
+    </td>
+  </tr>
+</table>
+
+### 엘리베이터 상세 정보
+
+<table align="center">
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/floor-elevator-list.webp" width="240" alt="선택한 층에 정차하는 호기 목록 화면"><br>
+      선택한 층에 정차하는 호기 목록
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/elevator-door-open.webp" width="240" alt="엘리베이터 문 열림 상태 화면"><br>
+      엘리베이터 문 열림 상태
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/elevator-operation-details.webp" width="240" alt="호기별 운행 정보와 정차층 화면"><br>
+      호기별 운행 정보와 정차층
+    </td>
+  </tr>
+</table>
+
+### 시간표와 수업 경로
+
+<table align="center">
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/course-registration.webp" width="240" alt="수업 시간과 강의실 등록 화면"><br>
+      수업 시간과 강의실 등록
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/timetable.webp" width="240" alt="주간 시간표 확인 화면"><br>
+      주간 시간표 확인
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/class-route-recommendation.webp" width="240" alt="다음 수업 강의실까지 경로 추천 화면"><br>
+      다음 수업 강의실까지 경로 추천
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/timetable-empty.webp" width="240" alt="수업을 등록하기 전의 빈 시간표 화면"><br>
+      수업 등록 전 시간표
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/next-class.webp" width="240" alt="다음 수업 정보 화면"><br>
+      다음 수업 확인
+    </td>
+    <td width="33%"></td>
+  </tr>
+</table>
+
+### 계정과 즐겨찾기
+
+<table align="center">
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/login.webp" width="240" alt="아이디와 비밀번호로 로그인 화면"><br>
+      아이디와 비밀번호로 로그인
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/registration.webp" width="240" alt="앱 계정 만들기 화면"><br>
+      앱 계정 만들기
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/favorites.webp" width="240" alt="즐겨찾는 호기와 메모 확인 화면"><br>
+      즐겨찾는 호기와 메모 확인
+    </td>
+  </tr>
+</table>
+
+[전체 스크린샷 보기](docs/screenshots/)
 
 ## 시스템 아키텍처
 
@@ -31,7 +150,16 @@ flowchart LR
     API --> DB["SQLite · 계정 / 즐겨찾기 / 시간표"]
 ```
 
-## 시연 서버 실행 및 APK 설치
+## 기술 스택
+
+| 영역 | 사용 기술 |
+| --- | --- |
+| Android UI | Kotlin, Jetpack Compose, Material 3 |
+| 앱 구조와 상태 관리 | MVVM, ViewModel, StateFlow, Repository |
+| 시연 서버와 운행 시뮬레이션 | Python 3.10 이상, 표준 라이브러리 |
+| 통신과 저장소 | HTTP/JSON, SQLite, 게스트 시간표 기기 저장 |
+
+## 실행 및 설치 방법
 
 1. Python 3.10 이상이 설치된 컴퓨터에서 저장소 루트를 열고 서버를 실행합니다. 기본 라이브러리만 사용하며, 서버는 컴퓨터의 `127.0.0.1:8000`에서 대기합니다.
 
@@ -53,6 +181,19 @@ flowchart LR
 3. 기기에서 **CAU lift**를 실행합니다. `adb reverse`는 앱이 사용하는 기기 측 `127.0.0.1:8000`을 컴퓨터의 서버에 연결합니다. 로컬 HTTP 연결은 Debug 빌드에서 허용됩니다.
 
 [백엔드 실행 및 API 안내](project/03-backend-db/backend/README.md) · [Android 앱 개발 안내](project/04-app-frontend/README.md)
+
+## 저장소 구조
+
+| 경로 | 내용 |
+| --- | --- |
+| [apk/](apk/) | 시연용 Android 설치 파일 |
+| [docs/](docs/) | 프로젝트 기획 배경과 앱 스크린샷 |
+| [project/01-planning/](project/01-planning/) | 프로젝트 기획 |
+| [project/02-uiux/](project/02-uiux/) | 화면 설계와 UI/UX |
+| [project/03-backend-db/](project/03-backend-db/) | Python 시연 서버와 데이터베이스 |
+| [project/04-app-frontend/](project/04-app-frontend/) | Android 앱과 테스트 |
+| [project/05-qa/](project/05-qa/) | 품질 검증 |
+| [project/06-presentation/](project/06-presentation/) | 발표 자료 |
 
 ## 팀원 역할
 

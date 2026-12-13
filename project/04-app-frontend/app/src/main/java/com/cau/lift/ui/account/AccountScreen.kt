@@ -48,8 +48,9 @@ fun AccountScreen(
     // 비밀번호는 saved state 및 ViewModel에 보관하지 않는다.
     var password by remember(form.registering) { mutableStateOf("") }
     var confirmation by remember(form.registering) { mutableStateOf("") }
-    var loginAttempted by remember(form.registering) { mutableStateOf(false) }
+    var registrationAttempted by remember(form.registering) { mutableStateOf(false) }
     val confirmationError = when {
+        !form.registering -> null
         confirmation.isEmpty() -> "비밀번호 확인을 입력해 주세요."
         confirmation != password -> "비밀번호가 일치하지 않습니다."
         else -> null
@@ -99,10 +100,10 @@ fun AccountScreen(
                     enabled = !form.busy, modifier = Modifier.fillMaxWidth(),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password,
-                        imeAction = if (form.registering) ImeAction.Done else ImeAction.Next),
+                        imeAction = if (form.registering) ImeAction.Next else ImeAction.Done),
                 )
-                if (!form.registering) {
-                    val error = confirmationError.takeIf { loginAttempted }
+                if (form.registering) {
+                    val error = confirmationError.takeIf { registrationAttempted }
                     OutlinedTextField(
                         value = confirmation, onValueChange = { confirmation = it },
                         label = { Text("비밀번호 확인") }, singleLine = true,
@@ -118,8 +119,8 @@ fun AccountScreen(
                 PrimaryActionButton(
                     text = if (form.busy) "처리 중…" else if (form.registering) "가입하기" else "로그인",
                     onClick = {
-                        loginAttempted = !form.registering
-                        if (form.registering || confirmationError == null) onSubmit(username, password)
+                        registrationAttempted = form.registering
+                        if (confirmationError == null) onSubmit(username, password)
                     },
                     enabled = !form.busy,
                     modifier = Modifier.fillMaxWidth(),
