@@ -1,5 +1,6 @@
 package com.cau.lift
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -20,23 +21,23 @@ class AccountLoginScreenTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun loginRequiresMatchingConfirmation() {
+    fun registrationRequiresMatchingConfirmation() {
         val submissions = mutableListOf<Pair<String, String>>()
-        showForm { username, password -> submissions.add(username to password) }
+        showForm(registering = true) { username, password -> submissions.add(username to password) }
         compose.onNodeWithText("아이디").performScrollTo().performTextInput("student")
         compose.onNodeWithText("비밀번호").performScrollTo().performTextInput("course-pass")
-        val login = compose.onNode(hasClickAction() and hasText("로그인"))
+        val register = compose.onNodeWithText("가입하기")
         val confirmation = compose.onNodeWithText("비밀번호 확인")
 
-        login.performScrollTo().performClick()
+        register.performScrollTo().performClick()
         compose.onNodeWithText("비밀번호 확인을 입력해 주세요.").assertExists()
         compose.runOnIdle { assertTrue(submissions.isEmpty()) }
         confirmation.performScrollTo().performTextInput("different-pass")
-        login.performScrollTo().performClick()
+        register.performScrollTo().performClick()
         compose.onNodeWithText("비밀번호가 일치하지 않습니다.").assertExists()
         compose.runOnIdle { assertTrue(submissions.isEmpty()) }
         confirmation.performScrollTo().performTextReplacement("course-pass")
-        login.performScrollTo().performClick()
+        register.performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf("student" to "course-pass"), submissions) }
     }
 
@@ -52,16 +53,41 @@ class AccountLoginScreenTest {
     }
 
     @Test
-    fun registrationDoesNotRequireLoginConfirmation() {
-        showForm(registering = true)
+    fun loginSubmitsWithoutConfirmation() {
+        val submissions = mutableListOf<Pair<String, String>>()
+        showForm { username, password -> submissions.add(username to password) }
         compose.onNodeWithText("비밀번호 확인").assertDoesNotExist()
+        compose.onNodeWithText("아이디").performScrollTo().performTextInput("student")
+        compose.onNodeWithText("비밀번호").performScrollTo().performTextInput("course-pass")
+        compose.onNode(hasClickAction() and hasText("로그인")).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("student" to "course-pass"), submissions) }
+    }
+
+    @Test
+    fun switchingModesClearsConfirmationAndError() {
+        showForm(registering = true)
+        val register = compose.onNodeWithText("가입하기")
+        val mismatch = compose.onNodeWithText("비밀번호가 일치하지 않습니다.")
+        compose.onNodeWithText("비밀번호 확인").performScrollTo().performTextInput("different-pass")
+        register.performScrollTo().performClick()
+        mismatch.assertExists()
+        compose.onNodeWithText("로그인으로 돌아가기").performScrollTo().performClick()
+        compose.onNodeWithText("비밀번호 확인").assertDoesNotExist()
+        mismatch.assertDoesNotExist()
+        compose.onNodeWithText("회원가입").performScrollTo().performClick()
+        mismatch.assertDoesNotExist()
+        val required = compose.onNodeWithText("비밀번호 확인을 입력해 주세요.")
+        required.assertDoesNotExist()
+        register.performScrollTo().performClick()
+        required.assertExists()
     }
 
     private fun showForm(registering: Boolean = false, onSubmit: (String, String) -> Unit = { _, _ -> }) {
+        val mode = mutableStateOf(registering)
         compose.setContent {
             AccountScreen(
-                form = AccountFormState(registering = registering), onSubmit = onSubmit,
-                onRegistration = {}, onBackToApp = {}, onFindPassword = {}, onRetrySession = {},
+                form = AccountFormState(registering = mode.value), onSubmit = onSubmit,
+                onRegistration = { mode.value = it }, onBackToApp = {}, onFindPassword = {}, onRetrySession = {},
             )
         }
     }
