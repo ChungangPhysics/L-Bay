@@ -40,6 +40,45 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(cycle.snapshot(6000, 41)["direction"], "UP")
         self.assertEqual(cycle.snapshot(7200, 41)["currentFloor"], -5)
 
+    def test_load_changes_only_with_open_doors_across_the_whole_cycle(self):
+        for cycle in CYCLES:
+            previous = cycle.snapshot(0, 41)
+            deltas = []
+            for t in range(100, cycle.starts[-1] + 1, 100):
+                car = cycle.snapshot(t, 41)
+                load = car["loadPercent"]
+                self.assertIn(load, range(101))
+                delta = load - previous["loadPercent"]
+                if delta:
+                    self.assertEqual((previous["doorStatus"], car["doorStatus"]), ("OPEN", "OPEN"))
+                    self.assertEqual(car["direction"], "IDLE")
+                    self.assertLessEqual(abs(delta), 15)
+                    deltas.append(delta)
+                previous = car
+            self.assertLess(min(deltas), 0)
+            self.assertGreater(max(deltas), 0)
+
+    def test_load_changes_are_visible_while_open_at_app_poll_interval(self):
+        for cycle in CYCLES:
+            previous = cycle.snapshot(0, 41)
+            # 앱의 1초 대기에 응답 지연 0.1초를 더해도 문이 닫히기 전에 갱신된다.
+            for t in range(1100, cycle.starts[-1] + 1100, 1100):
+                car = cycle.snapshot(t, 41)
+                if car["loadPercent"] != previous["loadPercent"]:
+                    self.assertEqual(car["doorStatus"], "OPEN")
+                previous = car
+
+    def test_load_is_repeatable_and_passengers_exit_before_boarding(self):
+        for cycle in CYCLES:
+            for start in cycle.starts[:-1]:
+                arrival = (start - cycle.offset) % cycle.starts[-1]
+                before = cycle.snapshot(arrival, 41)["loadPercent"]
+                after = cycle.snapshot(arrival + 4500, 42)["loadPercent"]
+                between = cycle.snapshot(arrival + 3200, 43)["loadPercent"]
+                self.assertLessEqual(between, min(before, after))
+                self.assertEqual(cycle.snapshot(arrival, 44)["loadPercent"], before)
+                self.assertEqual(cycle.snapshot(arrival + cycle.starts[-1], 45)["loadPercent"], before)
+
 
 class HttpTests(unittest.TestCase):
     def setUp(self):
