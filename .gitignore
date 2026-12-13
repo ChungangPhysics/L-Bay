@@ -1,0 +1,33 @@
+# IDE / local configuration
+.idea/
+*.iml
+local.properties
+.env
+.env.*
+!.env.example
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+# SQLite data and Python caches
+.data/
+__pycache__/
+*.pyc
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+
+# Build outputs
+.gradle/
+build/
+.cxx/
+.externalNativeBuild/
+*.apk
+!/apk/CAU-lift-v1.0.apk
