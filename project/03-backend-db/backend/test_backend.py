@@ -52,7 +52,7 @@ class SimulationTests(unittest.TestCase):
                 if delta:
                     self.assertEqual((previous["doorStatus"], car["doorStatus"]), ("OPEN", "OPEN"))
                     self.assertEqual(car["direction"], "IDLE")
-                    self.assertLessEqual(abs(delta), 15)
+                    self.assertEqual(abs(delta), 5)
                     deltas.append(delta)
                 previous = car
             self.assertLess(min(deltas), 0)
@@ -66,18 +66,45 @@ class SimulationTests(unittest.TestCase):
                 car = cycle.snapshot(t, 41)
                 if car["loadPercent"] != previous["loadPercent"]:
                     self.assertEqual(car["doorStatus"], "OPEN")
+                    self.assertLessEqual(abs(car["loadPercent"] - previous["loadPercent"]), 15)
                 previous = car
 
     def test_load_is_repeatable_and_passengers_exit_before_boarding(self):
         for cycle in CYCLES:
-            for start in cycle.starts[:-1]:
+            for start, end in zip(cycle.starts, cycle.starts[1:]):
                 arrival = (start - cycle.offset) % cycle.starts[-1]
-                before = cycle.snapshot(arrival, 41)["loadPercent"]
-                after = cycle.snapshot(arrival + 4500, 42)["loadPercent"]
-                between = cycle.snapshot(arrival + 3200, 43)["loadPercent"]
-                self.assertLessEqual(between, min(before, after))
-                self.assertEqual(cycle.snapshot(arrival, 44)["loadPercent"], before)
-                self.assertEqual(cycle.snapshot(arrival + cycle.starts[-1], 45)["loadPercent"], before)
+                loads = [cycle.snapshot(arrival + t, 41)["loadPercent"] for t in range(0, end - start, 100)]
+                split = loads.index(min(loads))
+                self.assertEqual(loads[:split], sorted(loads[:split], reverse=True))
+                self.assertEqual(loads[split:], sorted(loads[split:]))
+                self.assertEqual(cycle.snapshot(arrival, 44)["loadPercent"], loads[0])
+                self.assertEqual(cycle.snapshot(arrival + cycle.starts[-1], 45)["loadPercent"], loads[0])
+                self.assertEqual(cycle.snapshot(arrival + end - start, 46)["loadPercent"], loads[-1])
+
+    def test_peak_boarding_depends_on_departure_direction_and_available_space(self):
+        peaks = {(-3, "UP"), (1, "UP"), (5, "UP"), (6, "DOWN"), (7, "DOWN"), (9, "DOWN")}
+        increases = {key: set() for key in peaks}
+        for cycle in CYCLES:
+            for start, end in zip(cycle.starts, cycle.starts[1:]):
+                arrival = (start - cycle.offset) % cycle.starts[-1]
+                floor = cycle.snapshot(arrival, 41)["currentFloor"]
+                departing = cycle.snapshot(arrival + end - start - 1, 41)
+                key = floor, departing["direction"]
+                lowest = min(cycle.snapshot(arrival + t, 41)["loadPercent"]
+                             for t in range(0, end - start, 100))
+                if floor in (cycle.stops[0], cycle.stops[-1]):
+                    self.assertEqual(lowest, 0)
+                boarded = departing["loadPercent"] - lowest
+                self.assertLess(departing["loadPercent"], 100)
+                if key in peaks:
+                    self.assertLessEqual(boarded, 60)
+                    increases[key].add(boarded)
+                else:
+                    self.assertLessEqual(boarded, 15)
+        for key, values in increases.items():
+            self.assertGreater(len(values), 1, key)
+            self.assertGreater(max(values), 15, key)
+        self.assertIn(60, set().union(*increases.values()))
 
 
 class HttpTests(unittest.TestCase):
