@@ -50,7 +50,12 @@ curl http://127.0.0.1:8000/api/v1/elevators
    adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
 
-3. **CAU lift**를 열어 하단의 **모의 데이터 · 서버 연결됨**과 관측 시각 갱신을 확인합니다. [앱의 접속 주소](../../04-app-frontend/app/src/main/java/com/cau/lift/data/repository/BackendConfig.kt)는 기기의 `127.0.0.1:8000`입니다. 에뮬레이터와 USB 기기 모두 `adb reverse`로 이 주소를 컴퓨터의 서버에 연결합니다.
+3. **CAU lift**를 열어 하단의 **모의 데이터 · 서버 연결됨**과 관측 시각 갱신을 확인합니다. [기본 접속 주소](../../04-app-frontend/app/src/main/java/com/cau/lift/data/repository/BackendConfig.kt)는 `http://127.0.0.1:8000`입니다. 에뮬레이터와 USB 기기 모두 `adb reverse`로 이 주소를 컴퓨터의 서버에 연결할 수 있습니다.
+
+최신 디버그 앱에서 [홈 ⋮ → 서버 설정](../../04-app-frontend/README.md#서버-설정)을 열고 **연결 테스트**를 누르면 로그인 없이 `GET /api/v1/elevators`로 모의 운행 정보를 확인합니다.
+
+- **Android 에뮬레이터**에서는 `10.0.2.2:8000`으로 컴퓨터의 시연 서버에 직접 연결할 수 있습니다. Android 17 이상에서 내부망 접속 시 주변 기기 권한을 요청할 수 있습니다.
+- **실물 기기**에서 내부망 IP를 사용하려면 해당 주소로 접속 가능한 서버가 필요합니다. 기본 Python 서버는 컴퓨터의 루프백 주소에서만 요청을 받으므로 위의 USB 연결을 사용하세요.
 
 연결이 실패하면 `/health`와 `adb reverse --list`를 확인하고 기기를 다시 연결한 경우 포트 연결 명령을 다시 실행합니다. 서버를 `--port 8001`로 실행했다면 `adb reverse tcp:8000 tcp:8001`을 사용합니다. 시연 후에는 `adb reverse --remove tcp:8000`을 실행하고 첫 번째 터미널에서 Ctrl+C로 서버를 종료합니다.
 
