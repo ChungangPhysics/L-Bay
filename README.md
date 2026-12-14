@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&amp;logoColor=white" alt="SQLite">
 </p>
 <p align="center">
-  <a href="apk/CAU-lift-v1.0.apk"><strong>시연용 APK 다운로드</strong></a>
+  <a href="apk/CAU-lift-server-demo.apk"><strong>시연용 APK 다운로드</strong></a>
 </p>
 
 ## 프로젝트 소개
@@ -171,15 +171,17 @@ flowchart LR
 
    Windows에서 Python Launcher를 사용하면 `py -3 server.py`를 실행합니다.
 
-2. Android 8.0(API 26) 이상 기기에서 USB 디버깅을 켜고 컴퓨터에 연결하거나 에뮬레이터를 실행합니다. Android SDK Platform-Tools의 `adb`가 필요합니다. 서버를 켜 둔 채 새 터미널을 저장소 루트에서 열고 [시연용 APK](apk/CAU-lift-v1.0.apk)를 설치합니다.
+2. Android 8.0(API 26) 이상 기기에서 USB 디버깅을 켜고 컴퓨터에 연결하거나 에뮬레이터를 실행합니다. Android SDK Platform-Tools의 `adb`가 필요합니다. 서버를 켜 둔 채 새 터미널을 저장소 루트에서 열고 [시연용 APK](apk/CAU-lift-server-demo.apk)를 설치합니다.
 
    ```sh
    adb devices
    adb reverse tcp:8000 tcp:8000
-   adb install -r apk/CAU-lift-v1.0.apk
+   adb install -r apk/CAU-lift-server-demo.apk
    ```
 
-3. 기기에서 **CAU lift**를 실행합니다. `adb reverse`는 앱이 사용하는 기기 측 `127.0.0.1:8000`을 컴퓨터의 서버에 연결합니다. 로컬 HTTP 연결은 Debug 빌드에서 허용됩니다.
+3. 기기에서 **CAU lift 시연**을 실행하고 하단의 **모의 데이터 · 서버 연결됨**을 확인합니다. `adb reverse`는 앱이 사용하는 기기 측 `127.0.0.1:8000`을 컴퓨터의 서버에 연결합니다. 서버 시연용과 디버그 빌드는 로컬 HTTP 연결을 허용합니다.
+
+서버 없이 실행하려면 [일반 APK](apk/CAU-lift-release.apk)를 설치하고 **CAU lift**를 엽니다. 이 앱은 내부 모의 데이터를 사용합니다.
 
 [백엔드 실행 및 API 안내](project/03-backend-db/backend/README.md) · [Android 앱 개발 안내](project/04-app-frontend/README.md)
 

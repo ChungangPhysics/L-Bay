@@ -99,7 +99,7 @@ internal fun BuildingFloorPlan(
     modifier: Modifier = Modifier,
     transfer: TransferMapRoute? = null,
 ) {
-    val painter = painterResource(floorPlans.getValue(floor))
+    val painter = rememberFloorPlanPainter(floorPlans.getValue(floor), fullSize = false)
     val title = "310관 ${floor.floorLabel()} 안내도"
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -133,6 +133,10 @@ internal fun BuildingFloorPlan(
                     .aspectRatio(FLOOR_PLAN_ASPECT_RATIO)
                     .clipToBounds(),
             ) {
+                if (painter == null) {
+                    Text("안내도 불러오는 중…", Modifier.align(Alignment.Center))
+                    return@BoxWithConstraints
+                }
                 FloorPlanDrawing(
                     painter, floor, departureFloor, destinationFloor, onNumberClick,
                     fitFloorPlan(painter.intrinsicSize.width, painter.intrinsicSize.height,
@@ -168,7 +172,7 @@ internal fun FloorPlanViewer(
     val departureMapFloor = departureFloor ?: 1
     // Browsing a different drawing keeps the trip selection on the home screen intact.
     var floor by rememberSaveable(initialFloor) { mutableIntStateOf(initialFloor) }
-    val painter = painterResource(floorPlans.getValue(floor))
+    val painter = rememberFloorPlanPainter(floorPlans.getValue(floor), fullSize = true)
     val title = "310관 ${floor.floorLabel()} 안내도"
     val focusMarker = if (floor == departureMapFloor) {
         floorPlanMarkers.getValue(floor).firstOrNull { it.number == focusNumber }
@@ -272,6 +276,10 @@ internal fun FloorPlanViewer(
                     }
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                    if (painter == null) {
+                        Text("안내도 불러오는 중…", Modifier.align(Alignment.Center))
+                        return@BoxWithConstraints
+                    }
                     val viewportWidth = constraints.maxWidth
                     val viewportHeight = constraints.maxHeight
                     val fitted = fitFloorPlan(painter.intrinsicSize.width, painter.intrinsicSize.height,

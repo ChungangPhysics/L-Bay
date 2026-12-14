@@ -5,7 +5,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystorePropertiesFile = rootProject.file(
+    providers.environmentVariable("CAULIFT_SIGNING_FILE").getOrElse("keystore.properties")
+)
 val keystoreProperties = Properties()
 val signingPropertiesLoaded = if (keystorePropertiesFile.isFile) {
     runCatching {
@@ -40,7 +42,7 @@ val validateReleaseSigningConfiguration = tasks.register("validateReleaseSigning
 }
 
 tasks.configureEach {
-    if (name == "preReleaseBuild" || name == "validateSigningRelease") {
+    if (name in setOf("preReleaseBuild", "validateSigningRelease", "preServerDemoBuild", "validateSigningServerDemo")) {
         dependsOn(validateReleaseSigningConfiguration)
     }
 }
@@ -55,8 +57,8 @@ android {
         applicationId = "com.cau.lift"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.0"
+        versionCode = 4
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -85,7 +87,14 @@ android {
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
+        create("serverDemo") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".demo"
+            matchingFallbacks += "release"
+        }
     }
+    // 모의 서버에 연결하는 두 빌드만 로컬 네트워크와 HTTP를 사용한다.
+    sourceSets.getByName("serverDemo").manifest.srcFile("src/debug/AndroidManifest.xml")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

@@ -3,6 +3,7 @@ package com.cau.lift
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModel
@@ -37,6 +38,7 @@ class HomeClassRouteTest {
 
     private val store = ViewModelStore()
     private val observationTime = 1_000_000L
+    @Volatile private var currentTime = observationTime
 
     @After
     fun clearViewModel() {
@@ -92,6 +94,13 @@ class HomeClassRouteTest {
         compose.onNodeWithText("수업 목적층 12층 적용").assertIsDisplayed()
         compose.onNodeWithText("모의 환승 · B3에서 1회 환승").assertIsDisplayed()
         compose.runOnIdle { assertEquals(TripRoute(-6, 12), model.route.value) }
+
+        // 새 운행 정보가 없어도 10초를 넘기면 기존 환승 추천이 사라져야 한다.
+        currentTime = observationTime + 10_001L
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("운행 정보 갱신 대기 중입니다.").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("모의 환승 · B3에서 1회 환승").assertDoesNotExist()
     }
 
     private fun createViewModel(elevators: List<Elevator> = emptyList()): ElevatorViewModel {
@@ -103,7 +112,7 @@ class HomeClassRouteTest {
                         override fun getElevators(): List<Elevator> = elevators
                     }
                     @Suppress("UNCHECKED_CAST")
-                    return ElevatorViewModel(repository) { observationTime } as T
+                    return ElevatorViewModel(repository) { currentTime } as T
                 }
             })[ElevatorViewModel::class.java]
         }

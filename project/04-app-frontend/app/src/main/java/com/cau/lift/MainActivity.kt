@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.collect
 
 class MainActivity : ComponentActivity() {
     private val serverSettings by lazy {
-        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) null
+        if (packageName != "com.cau.lift.demo" && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) null
         else ViewModelProvider(this, viewModelFactory {
             initializer {
                 ServerSettingsViewModel(getSharedPreferences("demo_server", Context.MODE_PRIVATE))

@@ -20,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -61,7 +62,7 @@ internal fun CauLiftApp(
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
     var detailElevatorId by rememberSaveable { mutableStateOf<String?>(null) }
-    val elevators by viewModel.elevators.collectAsState()
+    val tabState = rememberSaveableStateHolder()
     val connectionStatus by viewModel.connectionStatus.collectAsState()
     val favoriteSnapshot by favorites.state.collectAsState()
     val favoriteState = favorites.forCurrentSession(favoriteSnapshot)
@@ -120,48 +121,51 @@ internal fun CauLiftApp(
         ) {
             val elevatorId = detailElevatorId
             if (elevatorId != null) {
+                val elevators by viewModel.elevators.collectAsState()
                 ElevatorDetailScreen(
                     elevator = elevators.firstOrNull { it.id == elevatorId },
                     nowMillis = viewModel.nowMillis.collectAsState().value.let { viewModel.observationNowMillis() },
                     onBack = { detailElevatorId = null },
                     favoriteContent = { favoriteAction(elevatorId) },
                 )
-            } else when (selectedTab) {
-                MainTab.HOME -> {
-                    HomeScreen(
-                        viewModel = viewModel,
-                        onElevatorClick = { detailElevatorId = it },
-                        favoriteContent = favoriteAction,
-                        courses = schedule.courses,
-                        onOpenTimetable = { selectedTab = MainTab.TIMETABLE },
-                        headerActions = {
-                            HomeOverflowMenu(
-                                guest = guest, busy = logoutBusy, message = accountMessage,
-                                onSettings = onServerSettings, onLogin = { onSignIn(MainTab.HOME) },
-                                onLogout = onLogout,
-                            )
-                        },
+            } else tabState.SaveableStateProvider(selectedTab.name) {
+                when (selectedTab) {
+                    MainTab.HOME -> {
+                        HomeScreen(
+                            viewModel = viewModel,
+                            onElevatorClick = { detailElevatorId = it },
+                            favoriteContent = favoriteAction,
+                            courses = schedule.courses,
+                            onOpenTimetable = { selectedTab = MainTab.TIMETABLE },
+                            headerActions = {
+                                HomeOverflowMenu(
+                                    guest = guest, busy = logoutBusy, message = accountMessage,
+                                    onSettings = onServerSettings, onLogin = { onSignIn(MainTab.HOME) },
+                                    onLogout = onLogout,
+                                )
+                            },
+                        )
+                    }
+                    MainTab.TIMETABLE -> TimetableScreen(
+                        courses = schedule.courses, busy = schedule.busy, message = schedule.message,
+                        canImport = schedule.canImport, onImport = timetable::importGuest,
+                        onSave = timetable::save, onDelete = timetable::delete, onRefresh = timetable::refresh,
+                        guest = guest, onSignIn = { onSignIn(MainTab.TIMETABLE) },
+                        loaded = schedule.loaded,
+                        colorSlots = schedule.colorSlots,
+                        timeConflict = schedule.timeConflict,
+                        onDismissTimeConflict = timetable::dismissTimeConflict,
+                    )
+                    MainTab.FAVORITES -> if (guest) {
+                        GuestFavoritesScreen(onSignIn = { onSignIn(MainTab.FAVORITES) })
+                    } else FavoritesScreen(
+                        state = favoriteState, elevators = viewModel.elevators.collectAsState().value,
+                        onOpen = { detailElevatorId = it }, onRefresh = favorites::refresh,
+                        onUpdateLabel = favorites::updateLabel, onDelete = favorites::delete,
+                        logoutBusy = logoutBusy, logoutMessage = accountMessage, onLogout = onLogout,
+                        onManageRecoveryCode = onManageRecoveryCode,
                     )
                 }
-                MainTab.TIMETABLE -> TimetableScreen(
-                    courses = schedule.courses, busy = schedule.busy, message = schedule.message,
-                    canImport = schedule.canImport, onImport = timetable::importGuest,
-                    onSave = timetable::save, onDelete = timetable::delete, onRefresh = timetable::refresh,
-                    guest = guest, onSignIn = { onSignIn(MainTab.TIMETABLE) },
-                    loaded = schedule.loaded,
-                    colorSlots = schedule.colorSlots,
-                    timeConflict = schedule.timeConflict,
-                    onDismissTimeConflict = timetable::dismissTimeConflict,
-                )
-                MainTab.FAVORITES -> if (guest) {
-                    GuestFavoritesScreen(onSignIn = { onSignIn(MainTab.FAVORITES) })
-                } else FavoritesScreen(
-                    state = favoriteState, elevators = elevators,
-                    onOpen = { detailElevatorId = it }, onRefresh = favorites::refresh,
-                    onUpdateLabel = favorites::updateLabel, onDelete = favorites::delete,
-                    logoutBusy = logoutBusy, logoutMessage = accountMessage, onLogout = onLogout,
-                    onManageRecoveryCode = onManageRecoveryCode,
-                )
             }
         }
     }

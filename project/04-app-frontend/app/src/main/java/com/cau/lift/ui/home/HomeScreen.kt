@@ -14,6 +14,8 @@ import androidx.compose.material3.TextButton
 import com.cau.lift.ui.components.PrimaryActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,25 +69,41 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var appliedClassDestination by rememberSaveable { mutableStateOf<Int?>(null) }
     val appliedTimetableFloor = destinationFloor?.takeIf { it == appliedClassDestination }
-    // A snapshot can arrive between two clock ticks.
-    val nowMillis = viewModel.nowMillis.collectAsState().value.let { viewModel.observationNowMillis() }
+    // 수신 시각은 카드에 그대로 표시한다. 시계만 바뀔 때는 신선도 경계에서만 화면을 갱신한다.
+    val tick = viewModel.nowMillis.collectAsState()
+    val freshness by remember(viewModel, elevators) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            // 새 응답이 두 시계 틱 사이에 도착할 수 있으므로 현재 서버 기준 시각으로 검사한다.
+            val now = tick.value.let { viewModel.observationNowMillis() }
+            elevators.map { it.hasFreshObservation(now) }
+        }
+    }
+    val nowMillis = remember(viewModel, elevators, freshness) { viewModel.observationNowMillis() }
     val selectedElevatorId by viewModel.selectedElevatorId.collectAsState()
     val sameFloor = departureFloor != null && departureFloor == destinationFloor
-    val servingElevators = elevators.filter { it.servesRoute(departureFloor, destinationFloor) }
-    val recommendations = departureFloor?.let {
-        recommendElevators(servingElevators, it, destinationFloor, nowMillis)
-    }.orEmpty()
+    val servingElevators = remember(elevators, route) {
+        elevators.filter { it.servesRoute(departureFloor, destinationFloor) }
+    }
+    val recommendations = remember(servingElevators, route, freshness) {
+        departureFloor?.let {
+            recommendElevators(servingElevators, it, destinationFloor, nowMillis)
+        }.orEmpty()
+    }
     val firstChoice = recommendations.firstOrNull()
-    val change = if (firstChoice == null && departureFloor != null && destinationFloor != null && !sameFloor) {
-        recommendTransfer(elevators, departureFloor, destinationFloor, nowMillis)
-    } else null
+    val change = remember(elevators, route, freshness) {
+        if (firstChoice == null && departureFloor != null && destinationFloor != null && !sameFloor) {
+            recommendTransfer(elevators, departureFloor, destinationFloor, nowMillis)
+        } else null
+    }
     val transfer = change?.let {
         val first = planElevators.values.firstOrNull { p -> p.mockId == it.first.elevator.id }
         val second = planElevators.values.firstOrNull { p -> p.mockId == it.second.id }
         if (first != null && second != null) TransferMapRoute(first.number, it.transferFloor, second.number) else null
     }
-    val ranked = recommendations.map { it.elevator }
-    val cardElevators = ranked + servingElevators.filterNot { it in ranked }
+    val cardElevators = remember(recommendations, servingElevators) {
+        val ranked = recommendations.map { it.elevator }
+        ranked + servingElevators.filterNot { it in ranked }
+    }
     val mapFloor = departureFloor ?: 1
     var planTab by rememberSaveable(departureFloor, destinationFloor) { mutableIntStateOf(0) }
     val previewFloor = when (planTab) {
