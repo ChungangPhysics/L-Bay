@@ -29,6 +29,7 @@ import com.cau.lift.ui.detail.ElevatorDetailScreen
 import com.cau.lift.ui.favorites.FavoritesScreen
 import com.cau.lift.ui.favorites.GuestFavoritesScreen
 import com.cau.lift.ui.home.HomeScreen
+import com.cau.lift.ui.home.HomeOverflowMenu
 import com.cau.lift.viewmodel.ElevatorViewModel
 import com.cau.lift.viewmodel.FavoritesViewModel
 import com.cau.lift.ui.favorites.FavoriteToggle
@@ -56,6 +57,7 @@ internal fun CauLiftApp(
     onLogout: () -> Unit,
     onManageRecoveryCode: () -> Unit,
     modifier: Modifier = Modifier,
+    onServerSettings: (() -> Unit)? = null,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
     var detailElevatorId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -132,6 +134,13 @@ internal fun CauLiftApp(
                         favoriteContent = favoriteAction,
                         courses = schedule.courses,
                         onOpenTimetable = { selectedTab = MainTab.TIMETABLE },
+                        headerActions = {
+                            HomeOverflowMenu(
+                                guest = guest, busy = logoutBusy, message = accountMessage,
+                                onSettings = onServerSettings, onLogin = { onSignIn(MainTab.HOME) },
+                                onLogout = onLogout,
+                            )
+                        },
                     )
                 }
                 MainTab.TIMETABLE -> TimetableScreen(

@@ -43,6 +43,7 @@ fun AccountScreen(
     onBackToApp: () -> Unit,
     onFindPassword: (String) -> Unit,
     onRetrySession: (() -> Unit)? = null,
+    server: String? = null,
 ) {
     var username by remember(form.registering, form.username) { mutableStateOf(form.username) }
     // 비밀번호는 saved state 및 ViewModel에 보관하지 않는다.
@@ -69,6 +70,12 @@ fun AccountScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AccountHeader(if (form.registering) "회원가입" else "로그인")
+                if (server != null) {
+                    Text("접속 서버  $server", style = MaterialTheme.typography.bodySmall)
+                    if (server.startsWith("http://")) {
+                        Text("HTTP 평문 전송 · 테스트 계정만 사용하세요.", color = MaterialTheme.colorScheme.error)
+                    }
+                }
                 OutlinedTextField(
                     value = username, onValueChange = { username = it },
                     label = { Text("아이디") }, singleLine = true,

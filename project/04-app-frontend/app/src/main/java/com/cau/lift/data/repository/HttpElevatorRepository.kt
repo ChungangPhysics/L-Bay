@@ -20,10 +20,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 동일 PC의 에뮬레이터에서 조회하는 모의 운행 서버. 인증·쓰기 요청은 수행하지 않는다. */
+/** 선택한 모의 운행 서버의 읽기 전용 조회. */
 class HttpElevatorRepository(
     private val tokenProvider: () -> String? = { null },
     private val onUnauthorized: () -> Unit = {},
+    private val origin: String = BackendConfig.BASE_URL,
 ) : ElevatorRepository {
     private val status = MutableStateFlow("모의 데이터 · 첫 응답 대기")
     private val observationClock = ServerObservationClock()
@@ -63,9 +64,13 @@ class HttpElevatorRepository(
         }
     }
 
+    internal suspend fun testConnection() = withContext(Dispatchers.IO) {
+        fetchElevators().size
+    }
+
     private fun fetchElevators(): List<Elevator> {
         val startedAt = System.nanoTime()
-        val connection = URL(BackendConfig.BASE_URL + "/api/v1/elevators")
+        val connection = URL(origin + "/api/v1/elevators")
             .openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"
@@ -78,7 +83,17 @@ class HttpElevatorRepository(
             val responseCode = connection.responseCode
             if (responseCode == 401) onUnauthorized()
             check(responseCode in 200..299) { "운행 조회 실패: HTTP $responseCode" }
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                val buffer = CharArray(4096)
+                buildString {
+                    while (true) {
+                        val count = reader.read(buffer)
+                        if (count < 0) break
+                        check(length + count <= 128 * 1024)
+                        append(buffer, 0, count)
+                    }
+                }
+            }
             val elevators = parseElevators(body)
             observationClock.synchronize(connection.getHeaderFieldDate("Date", -1L),
                 (System.nanoTime() - startedAt) / 1_000_000L)
@@ -91,7 +106,11 @@ class HttpElevatorRepository(
 }
 
 internal fun parseElevators(body: String): List<Elevator> {
-    val array = JSONObject(body).getJSONArray("elevators")
+    val response = JSONObject(body)
+    require(response.getString("buildingId") == "cau-310" &&
+        response.getBoolean("simulated") && response.getString("source") == "simulation")
+    val array = response.getJSONArray("elevators")
+    require(array.length() in 1..12)
     return List(array.length()) { index ->
         val item = array.getJSONObject(index)
         Elevator(
@@ -106,6 +125,9 @@ internal fun parseElevators(body: String): List<Elevator> {
             observedAtMillis = if (item.isNull("observedAtMillis")) null
                 else item.getLong("observedAtMillis"),
         )
+    }.also { values ->
+        require(values.all { it.id.isNotBlank() && it.observedAtMillis != null })
+        require(values.distinctBy { it.id }.size == values.size)
     }
 }
 

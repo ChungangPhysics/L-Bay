@@ -16,6 +16,20 @@ data class AccountSession(val phase: SessionPhase, val username: String? = null,
 class AccountRequestException(val statusCode: Int, val error: JSONObject? = null) : IOException("계정 요청 실패: HTTP $statusCode")
 
 class AccountRepository(private val tokenStore: EncryptedTokenStore) {
+    val origin = tokenStore.origin
+    val isHttpDemo = BackendConfig.needsDemoConsent(origin)
+    @Volatile private var demoConsent = false
+    val accountsEnabled get() = !isHttpDemo || demoConsent
+
+    // 사용자 지정 HTTP는 현재 서버의 데모 로그인 동안에만 허용한다.
+    fun allowDemoLogin() {
+        check(isHttpDemo && BackendConfig.normalize(origin) == origin)
+        demoConsent = true
+    }
+
+    fun cancelDemoLogin() {
+        if (isHttpDemo && token == null) demoConsent = false
+    }
     private val mutableSession = MutableStateFlow(AccountSession(SessionPhase.CHECKING))
     val session = mutableSession.asStateFlow()
     @Volatile private var token: String? = null
@@ -24,7 +38,7 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
     suspend fun restoreSession() = withContext(Dispatchers.IO) {
         mutableSession.value = AccountSession(SessionPhase.CHECKING)
         try {
-            if (token == null) token = tokenStore.read()
+            if (!isHttpDemo && token == null) token = tokenStore.read()
             if (token.isNullOrBlank()) {
                 mutableSession.value = AccountSession(SessionPhase.SIGNED_OUT)
             } else {
@@ -70,7 +84,7 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
         // /me 확인까지 성공해야 홈 접근을 허용한다.
         val confirmedUsername = fetchUsername(newToken)
         synchronized(this@AccountRepository) {
-            tokenStore.write(newToken)
+            if (isHttpDemo) check(demoConsent) else tokenStore.write(newToken)
             token = newToken
             mutableSession.value = AccountSession(SessionPhase.SIGNED_IN, confirmedUsername,
                 java.util.UUID.randomUUID().toString())
@@ -89,7 +103,7 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
     @Synchronized
     fun invalidateSession() {
         token = null
-        tokenStore.clear()
+        if (isHttpDemo) demoConsent = false else tokenStore.clear()
         mutableSession.value = AccountSession(SessionPhase.SIGNED_OUT)
     }
 
@@ -112,7 +126,8 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
 
     private fun request(path: String, method: String, body: JSONObject? = null,
         bearer: String? = null): JSONObject {
-        val connection = URL(BackendConfig.BASE_URL + path).openConnection() as HttpURLConnection
+        check(accountsEnabled)
+        val connection = URL(tokenStore.origin + path).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
             connection.connectTimeout = 5_000

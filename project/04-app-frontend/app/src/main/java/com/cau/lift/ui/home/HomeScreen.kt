@@ -54,6 +54,7 @@ fun HomeScreen(
     favoriteContent: @Composable (String) -> Unit = {},
     courses: List<Course> = emptyList(),
     onOpenTimetable: () -> Unit = {},
+    headerActions: @Composable () -> Unit = {},
 ) {
     val elevators by viewModel.elevators.collectAsState()
     val route by viewModel.route.collectAsState()
@@ -124,7 +125,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    HomeHeader()
+                    HomeHeader(headerActions)
                 }
                 if (nextClass != null && campusMinute != null) {
                     item(span = { GridItemSpan(maxLineSpan) }) {

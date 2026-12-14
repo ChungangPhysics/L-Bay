@@ -3,6 +3,7 @@ package com.cau.lift.ui.home
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +29,7 @@ import com.cau.lift.ui.theme.NavyInk
 import com.cau.lift.ui.theme.PaleBlue
 
 @Composable
-internal fun HomeHeader() {
+internal fun HomeHeader(actions: @Composable () -> Unit = {}) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         shape = RoundedCornerShape(22.dp),
@@ -39,7 +40,7 @@ internal fun HomeHeader() {
             modifier = Modifier
                 .background(Brush.horizontalGradient(listOf(NavyInk, Color(0xFF32547D))))
                 .padding(start = 20.dp, top = 3.dp, end = 10.dp, bottom = 3.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
@@ -75,6 +76,7 @@ internal fun HomeHeader() {
                     )
                 },
             )
+            Box(Modifier.align(Alignment.Top)) { actions() }
         }
     }
 }

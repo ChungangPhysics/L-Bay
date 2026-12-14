@@ -1,6 +1,10 @@
 package com.cau.lift
 
 import android.os.Bundle
+import android.content.Intent
+import com.cau.lift.data.repository.BackendConfig
+import com.cau.lift.ui.ServerSettingsDialog
+import com.cau.lift.viewmodel.ServerSettingsViewModel
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -32,6 +36,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 
 class MainActivity : ComponentActivity() {
+    private val serverSettings by lazy {
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) null
+        else ViewModelProvider(this, viewModelFactory {
+            initializer {
+                ServerSettingsViewModel(getSharedPreferences("demo_server", Context.MODE_PRIVATE))
+            }
+        })[ServerSettingsViewModel::class.java]
+    }
+    private val serverOrigin get() = serverSettings?.active ?: BackendConfig.BASE_URL
+
     private val timetableViewModel: TimetableViewModel by lazy {
         ViewModelProvider(this, viewModelFactory {
             initializer {
@@ -51,15 +65,15 @@ class MainActivity : ComponentActivity() {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                return AccountViewModel(AccountRepository(EncryptedTokenStore(applicationContext))) as T
+                return AccountViewModel(AccountRepository(EncryptedTokenStore(applicationContext, serverOrigin))) as T
             }
         })[AccountViewModel::class.java]
     }
     private val elevatorViewModel: ElevatorViewModel by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                val repository = if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
-                    HttpElevatorRepository() else MockElevatorRepository()
+                val repository = if (serverSettings != null)
+                    HttpElevatorRepository(origin = serverOrigin) else MockElevatorRepository()
                 @Suppress("UNCHECKED_CAST")
                 return ElevatorViewModel(repository) as T
             }
@@ -87,7 +101,15 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             CAULiftTheme {
-                AccountEntry(accountViewModel, elevatorViewModel, favoritesViewModel, timetableViewModel)
+                AccountEntry(accountViewModel, elevatorViewModel, favoritesViewModel, timetableViewModel,
+                    onServerSettings = serverSettings?.let { it::open })
+                serverSettings?.let { settings ->
+                    ServerSettingsDialog(settings) {
+                        // 새 화면과 저장소를 함께 만들어 이전 응답과 세션을 분리한다.
+                        startActivity(Intent(this@MainActivity, MainActivity::class.java))
+                        finish()
+                    }
+                }
             }
         }
     }
