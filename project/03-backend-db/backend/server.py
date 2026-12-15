@@ -245,8 +245,7 @@ class App:
                 "buildingId": "cau-310", "source": "simulation", "simulated": True,
                 "elevators": snapshot(elapsed_ms, now_ms),
             }
-        if method == "POST" and path in ("/api/v1/auth/register", "/api/v1/auth/login",
-                                          "/api/v1/auth/password-reset", "/api/v1/auth/recovery-code"):
+        if method == "POST" and path in AUTH_PATHS:
             data = get_body()
             if not self.auth_slots.acquire(blocking=False):
                 raise ApiError(429, "busy", "Retry shortly.")
@@ -351,6 +350,29 @@ class App:
             return result
 
 
+AUTH_PATHS = {
+    "/api/v1/auth/register", "/api/v1/auth/login",
+    "/api/v1/auth/password-reset", "/api/v1/auth/recovery-code",
+}
+
+
+class AuthWindow:
+    """Bound memory and work by retaining at most 120 accepted requests."""
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.lock = threading.Lock()
+        self.events = []
+
+    def admit(self, peer):
+        with self.lock:
+            now = self.clock()
+            self.events = [(ts, ip) for ts, ip in self.events if ts > now - 60]
+            if len(self.events) >= 120 or sum(ip == peer for _, ip in self.events) >= 20:
+                raise ApiError(429, "rate_limited", "Retry in one minute.")
+            self.events.append((now, peer))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "L-Bay-Demo"
 
@@ -382,6 +404,8 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self):
         try:
             url = urlsplit(self.path)
+            if self.command == "POST" and url.path in AUTH_PATHS:
+                self.server.auth_window.admit(self.client_address[0])
             status, data = self.server.app.handle(self.command, url.path, self.headers, self.body, url.query)
         except ApiError as e:
             status, data = e.status, {"error": {"code": e.code, "message": e.message}}
@@ -400,6 +424,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(raw)))
             if raw:
                 self.send_header("Content-Type", "application/json; charset=utf-8")
+            if status == 429 and data["error"]["code"] == "rate_limited":
+                self.send_header("Retry-After", "60")
             if status == 401:
                 self.send_header("WWW-Authenticate", "Bearer")
             self.end_headers()
@@ -414,6 +440,7 @@ class Handler(BaseHTTPRequestHandler):
 def make_server(host, port, db_path):
     app = App(db_path)
     server = ThreadingHTTPServer((host, port), Handler)
+    server.auth_window = AuthWindow()
     server.app = app
     return server
 
