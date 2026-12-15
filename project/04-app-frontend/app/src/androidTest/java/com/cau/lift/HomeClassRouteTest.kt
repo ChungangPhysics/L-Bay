@@ -2,10 +2,13 @@ package com.cau.lift
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -89,6 +92,29 @@ class HomeClassRouteTest {
         compose.runOnIdle { model.setDestinationFloor(-6) }
         compose.onNodeWithText("모의 직행 · 2번 엘리베이터").assertDoesNotExist()
         compose.onNodeWithText("추천 호기 상세").assertDoesNotExist()
+    }
+
+    @Test
+    fun manualTransferShowsBothBoardingCardsBelowMapWithoutADirectElevator() {
+        val model = createViewModel(
+            listOf(
+                car("mock-elevator-2", -6, listOf(-6, -3)),
+                car("mock-elevator-5", -3, listOf(-3, 12)),
+            ),
+        )
+        compose.setContent { MaterialTheme { HomeScreen(viewModel = model) } }
+        compose.runOnIdle {
+            model.setDepartureFloor(-6)
+            model.setDestinationFloor(12)
+        }
+        compose.onNodeWithText("모의 환승 · B3에서 1회 환승").assertIsDisplayed()
+        val grid = compose.onNode(hasScrollToIndexAction())
+        for (label in listOf("첫 탑승 · B6 → B3", "환승 · B3 → 12층")) {
+            grid.performScrollToNode(hasText(label))
+            compose.onNodeWithText(label).assertIsDisplayed()
+        }
+        compose.onNodeWithText("선택한 층에 미정차").assertDoesNotExist()
+        compose.onNodeWithText("두 층을 잇는 직행 호기가 없습니다.").assertDoesNotExist()
     }
 
     @Test

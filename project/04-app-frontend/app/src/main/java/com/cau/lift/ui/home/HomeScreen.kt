@@ -100,9 +100,14 @@ fun HomeScreen(
         val second = planElevators.values.firstOrNull { p -> p.mockId == it.second.id }
         if (first != null && second != null) TransferMapRoute(first.number, it.transferFloor, second.number) else null
     }
-    val cardElevators = remember(recommendations, servingElevators) {
-        val ranked = recommendations.map { it.elevator }
-        ranked + servingElevators.filterNot { it in ranked }
+    val cardElevators = remember(change, recommendations, servingElevators) {
+        // 환승 경로에서는 두 호기가 전체 구간을 운행하지 않으므로 탑승 순서대로 따로 표시한다.
+        if (change != null) {
+            listOf(change.first.elevator, change.second)
+        } else {
+            val ranked = recommendations.map { it.elevator }
+            ranked + servingElevators.filterNot { it in ranked }
+        }
     }
     val mapFloor = departureFloor ?: 1
     var planTab by rememberSaveable(departureFloor, destinationFloor) { mutableIntStateOf(0) }
@@ -278,7 +283,10 @@ fun HomeScreen(
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(modifier = Modifier.padding(horizontal = 4.dp)) {
-                        Text("엘리베이터 운행 정보", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            if (change != null) "추천 엘리베이터 · 환승 1회" else "엘리베이터 운행 정보",
+                            style = MaterialTheme.typography.titleLarge,
+                        )
                         Text("모의 운행 · 번호는 앱의 도면 안내용입니다.",
                             style = MaterialTheme.typography.bodySmall)
                         Text(
@@ -287,6 +295,7 @@ fun HomeScreen(
                                 elevators.isEmpty() -> "첫 운행 응답 대기 중입니다."
                                 elevators.none { it.hasFreshObservation(nowMillis) } ->
                                     "운행 정보 갱신 지연 · 재조회 대기 중입니다."
+                                change != null -> "${change.transferFloor.floorLabel()}에서 갈아타세요. 탑승 순서대로 표시합니다."
                                 route.isComplete && recommendations.isEmpty() && transfer == null ->
                                     "현재 이용 가능한 직행 또는 1회 환승 경로가 없습니다."
                                 servingElevators.isEmpty() -> "두 층을 잇는 직행 호기가 없습니다."
@@ -302,13 +311,21 @@ fun HomeScreen(
                     items = cardElevators,
                     key = { it.id },
                 ) { elevator ->
-                    val blocked = elevator.recommendationBlock(departureFloor, destinationFloor, nowMillis)
+                    val firstLeg = change?.first?.elevator?.id == elevator.id
+                    val secondLeg = change?.second?.id == elevator.id
+                    val board = if (secondLeg) change?.transferFloor else departureFloor
+                    val exit = if (firstLeg) change?.transferFloor else destinationFloor
+                    val blocked = elevator.recommendationBlock(board, exit, nowMillis)
                     val enabled = blocked == null
                     val recommendationLabel = when {
+                        blocked != null -> blocked.displayReason()
+                        change != null && board != null && exit != null -> {
+                            val action = if (firstLeg) "첫 탑승" else "환승"
+                            "$action · ${board.floorLabel()} → ${exit.floorLabel()}"
+                        }
                         firstChoice != null && firstChoice.elevator.id == elevator.id ->
                             "우선 추천 · ${firstChoice.pickupLabel()}"
-                        enabled && firstChoice != null -> "이용 가능"
-                        blocked != null -> blocked.displayReason()
+                        firstChoice != null -> "이용 가능"
                         else -> null
                     }
                     val number = elevator.id.removePrefix("mock-elevator-").toIntOrNull()
@@ -317,9 +334,9 @@ fun HomeScreen(
                         enabled = enabled, nowMillis = nowMillis,
                         recommendationLabel = recommendationLabel,
                         number = number,
-                        showMapButton = number != null && departureFloor != null &&
-                            floorPlanMarkers.getValue(mapFloor).any { it.number == number },
-                        onShowOnMap = { openMap(mapFloor, number) },
+                        showMapButton = number != null && board != null &&
+                            floorPlanMarkers.getValue(board).any { it.number == number },
+                        onShowOnMap = { openMap(board ?: mapFloor, number) },
                         onClick = {
                             viewModel.selectElevator(elevator.id)
                             onElevatorClick(elevator.id)
