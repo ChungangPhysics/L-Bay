@@ -1,4 +1,4 @@
-﻿package com.cau.lift.ui.home
+package com.cau.lift.ui.home
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -185,22 +185,45 @@ fun HomeScreen(
                                 Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                                 style = MaterialTheme.typography.titleSmall,
                             )
-                            when {
-                                departureFloor == null -> Text("추천을 보려면 현재층을 선택해 주세요.")
-                                sameFloor -> Text("현재층과 수업 층이 같습니다.")
-                                firstChoice != null -> {
-                                    val elevatorId = firstChoice.elevator.id
-                                    val name = planElevators.values.firstOrNull { it.mockId == elevatorId }
-                                        ?.displayName ?: elevatorId
-                                    Text("모의 우선 추천 · $name · ${firstChoice.pickupLabel()}")
-                                    PrimaryActionButton(text = "추천 호기 상세", onClick = {
-                                        viewModel.selectElevator(elevatorId)
-                                        onElevatorClick(elevatorId)
-                                    })
+                        }
+                        // 직접 선택과 시간표 적용 모두 도면 위에서 같은 추천 결과를 보여 준다.
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("추천 엘리베이터", style = MaterialTheme.typography.titleMedium)
+                                when {
+                                    departureFloor == null -> Text("추천을 보려면 현재층을 선택해 주세요.")
+                                    sameFloor -> Text("출발층과 목적층이 같습니다.")
+                                    elevators.isEmpty() -> Text("모의 운행 응답 대기 중입니다. 서버 연결을 확인해 주세요.")
+                                    firstChoice != null -> {
+                                        val elevatorId = firstChoice.elevator.id
+                                        val name = planElevators.values.firstOrNull { it.mockId == elevatorId }
+                                            ?.displayName ?: elevatorId
+                                        Text(
+                                            if (destinationFloor == null) "모의 우선 추천 · $name"
+                                            else "모의 직행 · $name",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Text(firstChoice.pickupLabel(), style = MaterialTheme.typography.bodyMedium)
+                                        PrimaryActionButton(text = "추천 호기 상세", onClick = {
+                                            viewModel.selectElevator(elevatorId)
+                                            onElevatorClick(elevatorId)
+                                        })
+                                    }
+                                    transfer != null -> {
+                                        Text("모의 환승 · ${transfer.floor.floorLabel()}에서 1회 환승")
+                                        Text("${transfer.first}번 → ${transfer.second}번 엘리베이터",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.primary)
+                                    }
+                                    elevators.none { it.hasFreshObservation(nowMillis) } -> Text("운행 정보 갱신 대기 중입니다.")
+                                    destinationFloor == null -> Text("현재층에서 이용 가능한 엘리베이터가 없습니다.")
+                                    else -> Text("현재 이용 가능한 직행 또는 1회 환승 경로가 없습니다.")
                                 }
-                                transfer != null -> Text("모의 환승 · ${transfer.floor.floorLabel()}에서 1회 환승")
-                                elevators.none { it.hasFreshObservation(nowMillis) } -> Text("운행 정보 갱신 대기 중입니다.")
-                                else -> Text("현재 이용 가능한 직행 또는 1회 환승 경로가 없습니다.")
                             }
                         }
                     }
@@ -255,7 +278,7 @@ fun HomeScreen(
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(modifier = Modifier.padding(horizontal = 4.dp)) {
-                        Text("추천 엘리베이터", style = MaterialTheme.typography.titleLarge)
+                        Text("엘리베이터 운행 정보", style = MaterialTheme.typography.titleLarge)
                         Text("모의 운행 · 번호는 앱의 도면 안내용입니다.",
                             style = MaterialTheme.typography.bodySmall)
                         Text(

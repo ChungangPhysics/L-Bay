@@ -76,6 +76,22 @@ class HomeClassRouteTest {
     }
 
     @Test
+    fun manualRouteShowsRecommendationAboveMapWithoutApplyingAClass() {
+        val model = createViewModel(listOf(car("mock-elevator-2", -3, listOf(-6, -3, -2))))
+        compose.setContent { MaterialTheme { HomeScreen(viewModel = model) } }
+        compose.onNodeWithText("추천 엘리베이터").assertIsDisplayed()
+        compose.runOnIdle {
+            model.setDepartureFloor(-6)
+            model.setDestinationFloor(-2)
+        }
+        compose.onNodeWithText("모의 직행 · 2번 엘리베이터").assertIsDisplayed()
+        compose.onNodeWithText("추천 호기 상세").assertIsDisplayed()
+        compose.runOnIdle { model.setDestinationFloor(-6) }
+        compose.onNodeWithText("모의 직행 · 2번 엘리베이터").assertDoesNotExist()
+        compose.onNodeWithText("추천 호기 상세").assertDoesNotExist()
+    }
+
+    @Test
     fun homeUsesRoomFloorForDestinationAndShowsFreshTransferFromManualDeparture() {
         val tomorrow = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(1)
         val next = course("3", ClassMeeting(tomorrow.dayOfWeek.value, 9 * 60, 10 * 60, "310관 1203호", null))
