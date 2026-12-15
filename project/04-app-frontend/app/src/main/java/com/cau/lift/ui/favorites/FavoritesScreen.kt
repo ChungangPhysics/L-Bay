@@ -59,7 +59,7 @@ fun FavoritesScreen(
     logoutBusy: Boolean,
     logoutMessage: String?,
     onLogout: () -> Unit,
-    onManageRecoveryCode: () -> Unit,
+    onManageRecoveryCode: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     var favoriteBeingEdited by remember { mutableStateOf<Favorite?>(null) }
@@ -137,8 +137,10 @@ fun FavoritesScreen(
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             SupportEmailButton()
-                            TextButton(onClick = onManageRecoveryCode, enabled = !logoutBusy) {
-                                Text("비밀번호 복구 코드 관리")
+                            if (onManageRecoveryCode != null) {
+                                TextButton(onClick = onManageRecoveryCode, enabled = !logoutBusy) {
+                                    Text("비밀번호 복구 코드 관리")
+                                }
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

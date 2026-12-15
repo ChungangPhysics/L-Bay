@@ -65,7 +65,11 @@ class MainActivity : ComponentActivity() {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                return AccountViewModel(AccountRepository(EncryptedTokenStore(applicationContext, serverOrigin))) as T
+                val repository = AccountRepository(
+                    EncryptedTokenStore(applicationContext, serverOrigin),
+                    offlineDemo = serverSettings == null,
+                )
+                return AccountViewModel(repository) as T
             }
         })[AccountViewModel::class.java]
     }

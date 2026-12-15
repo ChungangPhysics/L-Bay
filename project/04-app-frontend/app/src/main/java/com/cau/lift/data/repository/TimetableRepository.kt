@@ -5,6 +5,7 @@ import com.cau.lift.data.model.ClassMeeting
 import com.cau.lift.data.model.Course
 import com.cau.lift.data.model.CourseTimeConflict
 import com.cau.lift.data.model.assignCourseColorSlots
+import com.cau.lift.data.model.findCourseTimeConflict
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Base64
@@ -29,6 +30,9 @@ internal class TimetableRepository(
         courses: List<Course>,
         previous: Map<String, Int>,
     ): Map<String, Int> {
+        if (account.offlineDemo && username != null) {
+            return assignCourseColorSlots(courses.map { it.id }, previous)
+        }
         val key = if (username == null) "courseColors:guest" else {
             val digest = MessageDigest.getInstance("SHA-256").digest(username.toByteArray(Charsets.UTF_8))
             "courseColors:account:" + Base64.getEncoder().encodeToString(digest)
@@ -70,7 +74,8 @@ internal class TimetableRepository(
     }
 
     suspend fun list(token: String): List<Course> =
-        parseCourses(account.authenticatedRequest("/api/v1/courses", "GET", token).getJSONArray("courses"))
+        account.withDemoData(token) { it.courses.values.toList() }
+            ?: parseCourses(account.authenticatedRequest("/api/v1/courses", "GET", token).getJSONArray("courses"))
 
     suspend fun save(token: String, course: Course): Course =
         saveCourse(token, course, "")
@@ -83,11 +88,22 @@ internal class TimetableRepository(
         }
 
     suspend fun delete(token: String, id: String) {
+        account.withDemoData(token) { it.courses.remove(id) != null }?.let { return }
         account.authenticatedRequest("/api/v1/courses/$id", "DELETE", token)
     }
 
     private suspend fun saveCourse(token: String, course: Course, query: String): Course {
         try {
+            account.withDemoData(token) { data ->
+                if (query == "?createOnly=true" && course.id in data.courses) {
+                    throw AccountRequestException(409, JSONObject().put("code", "course_exists"))
+                }
+                val saved = course.trimmed()
+                require(saved.validationError() == null)
+                findCourseTimeConflict(saved, data.courses.values)?.let { throw CourseConflictException(it) }
+                data.courses[saved.id] = saved
+                saved
+            }?.let { return it }
             return account.authenticatedRequest("/api/v1/courses/${course.id}$query", "PUT", token, course.toBody())
                 .getJSONObject("course").toCourse().also { require(it.id == course.id) }
         } catch (error: AccountRequestException) {

@@ -67,6 +67,7 @@ fun AccountEntry(account: AccountViewModel, elevator: ElevatorViewModel, favorit
         RecoveryScreen(form, guest, account::resetPassword, account::replaceRecoveryCode, account::closeRecovery)
     } else if (guest && loginOpen && account.repository.accountsEnabled) {
         AccountScreen(form, account::authenticate, account::showRegistration,
+            offlineDemo = account.repository.offlineDemo,
             server = account.repository.origin.takeUnless { it == BackendConfig.BASE_URL },
             onBackToApp = {
                 account.repository.cancelDemoLogin()
@@ -87,10 +88,11 @@ fun AccountEntry(account: AccountViewModel, elevator: ElevatorViewModel, favorit
             },
             logoutBusy = form.busy, accountMessage = form.message,
             onLogout = { returnTab = MainTab.HOME; account.logout() },
-            onManageRecoveryCode = {
+            offlineUsername = session.username.takeIf { account.repository.offlineDemo },
+            onManageRecoveryCode = if (account.repository.offlineDemo) null else ({
                 returnTab = MainTab.FAVORITES
                 account.openRecovery(RecoveryAction.REPLACE_CODE)
-            },
+            }),
         )
     }
 }

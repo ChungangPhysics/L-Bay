@@ -56,7 +56,8 @@ internal fun CauLiftApp(
     logoutBusy: Boolean,
     accountMessage: String?,
     onLogout: () -> Unit,
-    onManageRecoveryCode: () -> Unit,
+    onManageRecoveryCode: (() -> Unit)?,
+    offlineUsername: String? = null,
     modifier: Modifier = Modifier,
     onServerSettings: (() -> Unit)? = null,
 ) {
@@ -93,7 +94,8 @@ internal fun CauLiftApp(
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ) {
                     Text(
-                        text = connectionStatus,
+                        text = if (offlineUsername == null) connectionStatus
+                            else "$connectionStatus · 데모 계정 $offlineUsername",
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
                         style = MaterialTheme.typography.bodySmall,
                     )

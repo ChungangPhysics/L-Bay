@@ -44,6 +44,7 @@ fun AccountScreen(
     onFindPassword: (String) -> Unit,
     onRetrySession: (() -> Unit)? = null,
     server: String? = null,
+    offlineDemo: Boolean = false,
 ) {
     var username by remember(form.registering, form.username) { mutableStateOf(form.username) }
     // 비밀번호는 saved state 및 ViewModel에 보관하지 않는다.
@@ -70,7 +71,12 @@ fun AccountScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AccountHeader(if (form.registering) "회원가입" else "로그인")
-                if (server != null) {
+                if (offlineDemo) {
+                    Text("오프라인 데모 · 테스트용 아이디와 비밀번호만 사용하세요.",
+                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text("앱을 완전히 종료하면 데모 계정과 계정에 저장한 정보가 사라집니다.",
+                        style = MaterialTheme.typography.bodySmall)
+                } else if (server != null) {
                     Text("접속 서버  $server", style = MaterialTheme.typography.bodySmall)
                     if (server.startsWith("http://")) {
                         Text("HTTP 평문 전송 · 테스트 계정만 사용하세요.", color = MaterialTheme.colorScheme.error)
@@ -139,7 +145,7 @@ fun AccountScreen(
                     TextButton(onClick = { onRegistration(!form.registering) }, enabled = !form.busy) {
                         Text(if (form.registering) "로그인으로 돌아가기" else "회원가입")
                     }
-                    if (!form.registering) {
+                    if (!form.registering && !offlineDemo) {
                         TextButton(onClick = { onFindPassword(username) }, enabled = !form.busy) { Text("비밀번호 찾기") }
                     }
                 }

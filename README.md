@@ -183,6 +183,8 @@ flowchart LR
 
 서버 없이 실행하려면 [일반 APK](apk/CAU-lift-release.apk)를 설치하고 **CAU lift**를 엽니다. 이 앱은 내부 모의 데이터를 사용합니다.
 
+일반 APK에서는 **⋮ → 로그인 → 회원가입**에서 테스트용 아이디와 비밀번호로 데모 계정을 만들 수 있습니다. 이 정보는 서버에 전송되지 않으며 앱을 완전히 종료하면 데모 계정과 해당 계정의 즐겨찾기·시간표가 사라집니다.
+
 [백엔드 실행 및 API 안내](project/03-backend-db/backend/README.md) · [Android 앱 개발 안내](project/04-app-frontend/README.md)
 
 ## 저장소 구조

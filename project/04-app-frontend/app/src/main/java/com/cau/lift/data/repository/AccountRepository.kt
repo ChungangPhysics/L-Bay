@@ -15,7 +15,20 @@ data class AccountSession(val phase: SessionPhase, val username: String? = null,
     val sessionId: String? = null)
 class AccountRequestException(val statusCode: Int, val error: JSONObject? = null) : IOException("계정 요청 실패: HTTP $statusCode")
 
-class AccountRepository(private val tokenStore: EncryptedTokenStore) {
+class AccountRepository(
+    private val tokenStore: EncryptedTokenStore,
+    val offlineDemo: Boolean = false,
+) {
+    private val demoAccounts = if (offlineDemo) OfflineDemoAccounts() else null
+    private var demoData: OfflineDemoAccounts.Data? = null
+
+    @Synchronized
+    internal fun <T : Any> withDemoData(expectedToken: String, action: (OfflineDemoAccounts.Data) -> T): T? {
+        if (!offlineDemo) return null
+        if (token != expectedToken) throw CancellationException("데모 계정이 변경되었습니다.")
+        return action(checkNotNull(demoData))
+    }
+
     val origin = tokenStore.origin
     val isHttpDemo = BackendConfig.needsDemoConsent(origin)
     @Volatile private var demoConsent = false
@@ -36,6 +49,10 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
     fun accessToken(): String? = token
 
     suspend fun restoreSession() = withContext(Dispatchers.IO) {
+        if (offlineDemo) {
+            if (token == null) mutableSession.value = AccountSession(SessionPhase.SIGNED_OUT)
+            return@withContext
+        }
         mutableSession.value = AccountSession(SessionPhase.CHECKING)
         try {
             if (!isHttpDemo && token == null) token = tokenStore.read()
@@ -60,6 +77,10 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
     }
 
     suspend fun register(username: String, password: String) = withContext(Dispatchers.IO) {
+        if (demoAccounts != null) {
+            demoAccounts.register(username, password)
+            return@withContext null
+        }
         request("/api/v1/auth/register", "POST", credentials(username, password))
             .optString("recoveryCode").takeIf { it.isNotBlank() }
     }
@@ -79,6 +100,16 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
     }
 
     suspend fun login(username: String, password: String) = withContext(Dispatchers.IO) {
+        if (demoAccounts != null) {
+            val data = demoAccounts.authenticate(username, password)
+            synchronized(this@AccountRepository) {
+                demoData = data
+                token = java.util.UUID.randomUUID().toString()
+                mutableSession.value = AccountSession(SessionPhase.SIGNED_IN, username,
+                    java.util.UUID.randomUUID().toString())
+            }
+            return@withContext
+        }
         val response = request("/api/v1/auth/login", "POST", credentials(username, password))
         val newToken = response.getString("accessToken").also { require(it.isNotBlank()) }
         // /me 확인까지 성공해야 홈 접근을 허용한다.
@@ -92,6 +123,7 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
     }
 
     suspend fun logout() = withContext(Dispatchers.IO) {
+        if (offlineDemo) return@withContext invalidateSession()
         try {
             request("/api/v1/auth/logout", "POST", bearer = token)
         } catch (error: AccountRequestException) {
@@ -103,7 +135,8 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
     @Synchronized
     fun invalidateSession() {
         token = null
-        if (isHttpDemo) demoConsent = false else tokenStore.clear()
+        demoData = null
+        if (isHttpDemo) demoConsent = false else if (!offlineDemo) tokenStore.clear()
         mutableSession.value = AccountSession(SessionPhase.SIGNED_OUT)
     }
 
@@ -126,7 +159,7 @@ class AccountRepository(private val tokenStore: EncryptedTokenStore) {
 
     private fun request(path: String, method: String, body: JSONObject? = null,
         bearer: String? = null): JSONObject {
-        check(accountsEnabled)
+        check(!offlineDemo && accountsEnabled)
         val connection = URL(tokenStore.origin + path).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
