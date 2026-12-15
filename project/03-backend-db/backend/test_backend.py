@@ -9,7 +9,7 @@ import threading
 import time
 import unittest
 
-from server import make_server, token_hash
+from server import ApiError, AuthWindow, make_server, token_hash
 from simulator import CYCLES, FLOORS, IDS, STOPS, snapshot
 
 
@@ -145,6 +145,30 @@ class HttpTests(unittest.TestCase):
             return res.status, json.loads(body) if body else None
         finally:
             con.close()
+
+    def test_auth_window(self):
+        now = 0
+        window = AuthWindow(lambda: now)
+        for peer in range(6):
+            for _ in range(20):
+                window.admit(peer)
+            with self.assertRaises(ApiError):
+                window.admit(peer)
+        with self.assertRaises(ApiError):
+            window.admit(7)
+        now = 60
+        window.admit(7)
+        self.assertEqual(len(window.events), 1)
+
+    def test_auth_limit_preserves_logout_and_health(self):
+        for _ in range(20):
+            self.server.auth_window.admit("127.0.0.1")
+        for path in ("login", "register", "password-reset", "recovery-code"):
+            status, body = self.request("POST", "/auth/" + path, {})
+            self.assertEqual(status, 429)
+            self.assertEqual(body["error"]["code"], "rate_limited")
+        self.assertEqual(self.request("GET", "/health")[0], 200)
+        self.assertEqual(self.request("POST", "/auth/logout")[0], 401)
 
     def signup(self, user="demo_user", password="example-test-only"):
         return self.request("POST", "/auth/register", {"username": user, "password": password})
