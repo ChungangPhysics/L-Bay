@@ -1,20 +1,50 @@
-# 앱 화면 기록 및 업데이트 상태
+# CAU lift 빌드별 스크린샷
 
-여기에 있는 17개의 WebP 이미지는 2026-12-16 프런트엔드 변경 이전 릴리스에서 사용한 화면 이미지입니다. **새 소스의 실제 실행 결과를 캡처한 이미지가 아닙니다.** 기존 기록은 보존하고, 최신 버전의 실제 화면은 빌드·구동 검증 후 새로 촬영해야 합니다.
+[앱 화면 갤러리](../../README.md#앱-화면)
 
-[2026-12-16 상세 변경 내역](../2026-12-16-APP-CHANGELOG.md)
+| 빌드 | 해당 APK | 이미지 위치 | 수량 |
+| --- | --- | --- | ---: |
+| 일반용 (`release`) | [CAU lift](../../apk/CAU-lift-release.apk) | [release/](release/) · 2026-12-17 촬영 | 19장 |
+| 서버 시연용 (`serverDemo`) | [CAU lift 시연](../../apk/CAU-lift-server-demo.apk) | [server-demo/](server-demo/) | 17장 |
 
-## 최신 화면 촬영 체크리스트
+## 일반용
 
-| 대상 | 새 이미지에서 확인할 내용 |
-| --- | --- |
-| 홈·직행 추천 | 출발층과 목적층 선택, 추천 카드의 별표/테두리 강조, 카드 높이 통일 |
-| 도면 | 원본 컬러 도면, 적절한 확대, 호기 위치 |
-| 환승 | 탑승·환승 순서, 환승층 도착 후 재추천, 출발/환승/목적층 도면 |
-| 운행 상세 | 엘리베이터 애니메이션, 운행 상태와 예정 정차층 전체 표시 |
-| 로그인·회원가입 | 게스트 로그인 안내, 입력 중 비밀번호 오류 안내 |
-| 시간표 | 첫 수업 출발층 설정, 오전 8시~당일 마지막 수업 종료, 연강 40분 기준 경로 |
-| 즐겨찾기 | 로그인한 계정의 호기와 메모, 재로그인 후 보존 |
-| 시작 화면 | 고해상도 시작 아이콘 |
+- [홈 화면](release/home.webp)
+- [출발층 선택](release/floor-selection.webp)
+- [2번 직행 추천](release/direct-recommendation.webp)
+- [호기별 운행 현황](release/elevator-status-list.webp)
+- [출발층 B6](release/departure-b6.webp)
+- [목적층 2층](release/destination-2f.webp)
+- [B6 → 12층 환승 안내](release/transfer-route.webp)
+- [1층 환승 동선](release/transfer-map.webp)
+- [환승 후 1층 → 12층](release/after-transfer.webp)
+- [5번 엘리베이터 상세](release/elevator-detail.webp)
+- [적재율과 예정 정차층](release/scheduled-stops.webp)
+- [로그인과 게스트 입장](release/login.webp)
+- [회원가입](release/registration.webp)
+- [주간 시간표](release/timetable.webp)
+- [수업 수정과 첫 수업 출발층](release/edit-course.webp)
+- [수업 수정·삭제](release/manage-course.webp)
+- [즐겨찾기 목록](release/favorites.webp)
+- [메모 추가](release/add-memo.webp)
+- [메모 저장 결과](release/saved-memo.webp)
 
-새 이미지 등록 시 촬영한 앱 버전과 빌드 종류(일반용 또는 서버 시연용)를 명시합니다. 개인 계정 정보와 비밀번호는 촬영에서 제외합니다. 기존 APK, 서버 소스, 기존 이미지 파일은 변경하지 않았습니다.
+## 서버 시연용
+
+- [홈 화면](server-demo/home.webp)
+- [운행 현황](server-demo/elevator-status-list.webp)
+- [층 선택](server-demo/route-floor-selection.webp)
+- [직행 추천](server-demo/direct-recommendation.webp)
+- [출발층 도면](server-demo/floor-plan-departure.webp)
+- [목적층 도면](server-demo/floor-plan-destination.webp)
+- [층별 호기 목록](server-demo/floor-elevator-list.webp)
+- [문 열림](server-demo/elevator-door-open.webp)
+- [운행 상세](server-demo/elevator-operation-details.webp)
+- [수업 등록](server-demo/course-registration.webp)
+- [주간 시간표](server-demo/timetable.webp)
+- [수업 경로 추천](server-demo/class-route-recommendation.webp)
+- [빈 시간표](server-demo/timetable-empty.webp)
+- [다음 수업](server-demo/next-class.webp)
+- [로그인](server-demo/login.webp)
+- [회원가입](server-demo/registration.webp)
+- [즐겨찾기](server-demo/favorites.webp)
