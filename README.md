@@ -45,7 +45,7 @@ CAU lift는 중앙대학교 310관에서 출발층과 목적층에 맞는 엘리
 
 ### 일반용 · CAU lift (`release`)
 
-[CAU-lift-release.apk](apk/CAU-lift-release.apk) · 2026년 12월 17일 촬영 · 총 19장
+[CAU-lift-release.apk](apk/CAU-lift-release.apk) 
 
 출발층과 목적층을 고르면 추천 호기가 표시됩니다. 환승이 필요한 경우에는 환승층 도면에서 갈아탈 엘리베이터까지의 이동 경로를 확인할 수 있습니다.
 
