@@ -16,14 +16,12 @@
 
 Android 8.0 이상에서 바로 실행하려면 **일반용**을 설치하세요. 별도 서버가 필요 없습니다. 두 앱 모두 **시뮬레이션 데이터**를 사용하며 실제 승강기에는 연결하지 않습니다.
 
-> **배포 상태 (2026-12-16):** 아래 다운로드는 기존 공식 릴리스 APK입니다. 오늘 수정한 추천·환승·시간표·계정·아이콘 기능은 이 브랜치의 소스에 반영되어 있으며, 공식 APK로 재빌드·배포되기 전까지 기존 APK에는 포함되지 않습니다. 일반용 APK의 임시 계정 설명도 기존 배포본에 해당합니다. 최신 소스의 상세 변경 사항은 [2026-12-16 변경 내역](docs/2026-12-16-APP-CHANGELOG.md)을 확인하세요.
-
 | 용도 | APK 다운로드 | 앱 이름 | 운행 정보와 계정 |
 | --- | --- | --- | --- |
-| **일반 실행·평가용** | [CAU-lift-release.apk](https://github.com/ChungangPhysics/L-Bay/releases/latest/download/CAU-lift-release.apk) | CAU lift | 앱 내부 모의 운행 · 임시 데모 계정 |
-| **서버 연동 시연용** | [CAU-lift-server-demo.apk](https://github.com/ChungangPhysics/L-Bay/releases/latest/download/CAU-lift-server-demo.apk) | CAU lift 시연 | Python 서버 모의 운행 · SQLite에 계정별 데이터 저장 |
+| **일반 실행·평가용** | [CAU-lift-release.apk](apk/CAU-lift-release.apk?raw=true) | CAU lift | 앱 내부 모의 운행 · 기기에 계정별 데이터 저장 |
+| **서버 연동 시연용** | [CAU-lift-server-demo.apk](apk/CAU-lift-server-demo.apk?raw=true) | CAU lift 시연 | Python 서버 모의 운행 · SQLite에 계정별 데이터 저장 |
 
-[일반용 실행 방법](#일반용) · [서버 시연용 연결 방법](#서버-시연용) · [최신 릴리스](https://github.com/ChungangPhysics/L-Bay/releases/latest)
+[일반용 실행 방법](#일반용) · [서버 시연용 연결 방법](#서버-시연용) · [앱 화면](#앱-화면) · [GitHub Releases](https://github.com/ChungangPhysics/L-Bay/releases/latest)
 
 `apk/CAU-lift-v1.0.apk`는 이전 디버그 빌드입니다.
 
@@ -31,130 +29,101 @@ Android 8.0 이상에서 바로 실행하려면 **일반용**을 설치하세요
 
 CAU lift는 중앙대학교 310관에서 출발층과 목적층에 맞는 엘리베이터를 찾는 Android 앱입니다. B6~12층 도면에서 호기 위치를 확인하고, 다음 수업의 강의실 층을 목적층으로 설정할 수 있습니다.
 
-## 주요 기능 (2026-12-16 최신 소스 기준)
+## 주요 기능
 
 - **직행·환승 추천** · 출발층과 목적층에 정차하는 호기를 추천합니다. 직행 추천은 별표(★), 배경, 테두리로 강조합니다. 환승이 필요하면 탑승 순서와 환승층을 안내하며, 환승층에 도착했다고 확인하면 새 출발층을 적용하고 다음 호기를 다시 추천합니다.
-- **층별 도면과 운행 정보** · 출발층·환승층·목적층 도면은 원본 색상을 유지하며, 호기 위치를 적정 배율로 확인할 수 있습니다. 운행 카드 높이를 통일하고 카드를 누르면 위치, 방향, 문 상태, 적재율, 엘리베이터 애니메이션 및 예정 정차층을 확인할 수 있습니다.
+- **층별 도면과 운행 정보** · 출발층·환승층·목적층 도면에서 호기 위치를 확인할 수 있습니다. 운행 카드를 누르면 현재층, 방향, 문 상태, 적재율, 엘리베이터 애니메이션 및 예정 정차층을 확인할 수 있습니다.
 - **예정 정차층** · 일반용의 앱 내부 시뮬레이션은 호기별 정차 가능 층 중 3~5개(가능 층이 더 적으면 그 범위 내)를 무작위 선택해 왕복하며, 실제 왕복 순서의 모든 예정 정차층을 표시합니다. 정차 가능 층 정보와 예정 정차층은 구분합니다.
 - **주간 시간표와 수업 경로** · 로그인한 사용자가 수업 시간·호수를 등록하고 요일별 첫 수업 출발층을 지정할 수 있습니다. 당일 오전 8시부터 마지막 수업 종료 전까지 수업 경로를 안내합니다. 이전 수업 종료 후 40분 이내의 연강은 이전 강의실 층을 출발층으로 제안하고, 40분을 초과하면 현재층을 직접 선택합니다. 홈에서 '수업 경로 적용'을 누르면 해당 경로로 추천합니다.
 - **앱 계정과 즐겨찾기** · 시간표와 즐겨찾기는 로그인 후 이용합니다. 일반용 앱의 계정별 시간표·즐겨찾기·메모는 기기 내부에 암호화해 저장하며 앱을 종료한 후에도 재로그인하면 유지됩니다. 회원가입 중 비밀번호 길이와 확인 비밀번호 일치 여부를 바로 검증합니다. 일반용 계정은 서버 계정과 별개입니다.
 - **앱 아이콘과 시작 화면** · 기존 1254×1254 원본 아이콘을 적응형 아이콘과 Android 12 이상 시작 화면에 사용합니다.
 - **홈 더보기(⋮)** · 로그인·로그아웃을 이용할 수 있습니다. 서버 시연용 앱과 디버그 빌드에서는 [서버 설정](project/04-app-frontend/README.md#서버-설정)을 열어 시연 서버 주소를 변경하고 연결을 테스트할 수 있습니다.
 
+[2026-12-16 변경 내역](docs/2026-12-16-APP-CHANGELOG.md)
+
 ## 앱 화면
 
-> **아래 이미지는 이전 릴리스에서 사용했던 화면 이미지입니다.** 2026-12-16 최신 소스 변경 후의 화면은 실행 검증 후 새로 촬영해야 합니다. 기존 이미지를 최신 버전으로 오인하지 않도록 구분합니다. [스크린샷 상태와 교체 항목](docs/screenshots/README.md)
+### 일반용 · CAU lift (`release`)
+
+[CAU-lift-release.apk](apk/CAU-lift-release.apk) 
+
+출발층과 목적층을 고르면 추천 호기가 표시됩니다. 환승이 필요한 경우에는 환승층 도면에서 갈아탈 엘리베이터까지의 이동 경로를 확인할 수 있습니다.
+
+| 홈 화면 | B6 → 12층 환승 안내 | 1층 환승 동선 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/release/home.webp" width="225" alt="홈 화면"> | <img src="docs/screenshots/release/transfer-route.webp" width="225" alt="B6 → 12층 환승 안내"> | <img src="docs/screenshots/release/transfer-map.webp" width="225" alt="1층 환승 동선"> |
 
 <details>
-<summary>이전 릴리스 스크린샷 보기 (17개)</summary>
+<summary>일반용 화면 더 보기 (16장)</summary>
 
-### 홈과 층 선택
+**층 선택과 직행 추천**
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/home.webp" width="240" alt="홈에서 출발층과 목적층 선택 화면"><br>
-      홈에서 출발층과 목적층 선택
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/elevator-status-list.webp" width="240" alt="호기별 운행 상태 확인 화면"><br>
-      호기별 운행 상태 확인
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/route-floor-selection.webp" width="240" alt="경로 검색을 위한 층 선택 화면"><br>
-      경로 검색을 위한 층 선택
-    </td>
-  </tr>
-</table>
+| 출발층 선택 | 호기별 운행 현황 | 2번 직행 추천 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/release/floor-selection.webp" width="225" alt="출발층 선택"> | <img src="docs/screenshots/release/elevator-status-list.webp" width="225" alt="호기별 운행 현황"> | <img src="docs/screenshots/release/direct-recommendation.webp" width="225" alt="2번 직행 추천"> |
 
-### 경로 추천과 층별 도면
+**출발층·목적층 도면**
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/direct-recommendation.webp" width="240" alt="직행 가능한 호기 확인 화면"><br>
-      직행 가능한 호기 확인
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/floor-plan-departure.webp" width="240" alt="출발층 도면에서 탑승 위치 확인 화면"><br>
-      출발층 도면에서 탑승 위치 확인
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/floor-plan-destination.webp" width="240" alt="목적층 도면에서 하차 위치 확인 화면"><br>
-      목적층 도면에서 하차 위치 확인
-    </td>
-  </tr>
-</table>
+| 출발층 B6 | 목적층 2층 |
+| :---: | :---: |
+| <img src="docs/screenshots/release/departure-b6.webp" width="225" alt="출발층 B6"> | <img src="docs/screenshots/release/destination-2f.webp" width="225" alt="목적층 2층"> |
 
-### 엘리베이터 상세 정보
+**환승 후 경로와 운행 상세**
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/floor-elevator-list.webp" width="240" alt="선택한 층에 정차하는 호기 목록 화면"><br>
-      선택한 층에 정차하는 호기 목록
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/elevator-door-open.webp" width="240" alt="엘리베이터 문 열림 상태 화면"><br>
-      엘리베이터 문 열림 상태
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/elevator-operation-details.webp" width="240" alt="호기별 운행 정보와 정차층 화면"><br>
-      호기별 운행 정보와 정차층
-    </td>
-  </tr>
-</table>
+| 환승 후 1층 → 12층 | 5번 엘리베이터 상세 | 적재율과 예정 정차층 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/release/after-transfer.webp" width="225" alt="환승 후 1층 → 12층"> | <img src="docs/screenshots/release/elevator-detail.webp" width="225" alt="5번 엘리베이터 상세"> | <img src="docs/screenshots/release/scheduled-stops.webp" width="225" alt="적재율과 예정 정차층"> |
 
-### 시간표와 수업 경로
+**로그인과 회원가입**
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/course-registration.webp" width="240" alt="수업 시간과 강의실 등록 화면"><br>
-      수업 시간과 강의실 등록
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/timetable.webp" width="240" alt="주간 시간표 확인 화면"><br>
-      주간 시간표 확인
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/class-route-recommendation.webp" width="240" alt="다음 수업 강의실까지 경로 추천 화면"><br>
-      다음 수업 강의실까지 경로 추천
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/timetable-empty.webp" width="240" alt="수업을 등록하기 전의 빈 시간표 화면"><br>
-      수업 등록 전 시간표
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/next-class.webp" width="240" alt="다음 수업 정보 화면"><br>
-      다음 수업 확인
-    </td>
-    <td width="33%"></td>
-  </tr>
-</table>
+| 로그인과 게스트 입장 | 회원가입 |
+| :---: | :---: |
+| <img src="docs/screenshots/release/login.webp" width="225" alt="로그인과 게스트 입장"> | <img src="docs/screenshots/release/registration.webp" width="225" alt="회원가입"> |
 
-### 계정과 즐겨찾기
+**시간표와 수업 관리**
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/login.webp" width="240" alt="아이디와 비밀번호로 로그인 화면"><br>
-      아이디와 비밀번호로 로그인
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/registration.webp" width="240" alt="앱 계정 만들기 화면"><br>
-      앱 계정 만들기
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/favorites.webp" width="240" alt="즐겨찾는 호기와 메모 확인 화면"><br>
-      즐겨찾는 호기와 메모 확인
-    </td>
-  </tr>
-</table>
+| 주간 시간표 | 수업 수정과 첫 수업 출발층 | 수업 수정·삭제 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/release/timetable.webp" width="225" alt="주간 시간표"> | <img src="docs/screenshots/release/edit-course.webp" width="225" alt="수업 수정과 첫 수업 출발층"> | <img src="docs/screenshots/release/manage-course.webp" width="225" alt="수업 수정·삭제"> |
 
-[이전 릴리스 스크린샷 폴더](docs/screenshots/)
+**즐겨찾기와 메모**
+
+| 즐겨찾기 목록 | 메모 추가 | 메모 저장 결과 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/release/favorites.webp" width="225" alt="즐겨찾기 목록"> | <img src="docs/screenshots/release/add-memo.webp" width="225" alt="메모 추가"> | <img src="docs/screenshots/release/saved-memo.webp" width="225" alt="메모 저장 결과"> |
+
+</details>
+
+### 서버 시연용 · CAU lift 시연 (`serverDemo`)
+
+[CAU-lift-server-demo.apk](apk/CAU-lift-server-demo.apk)는 Python 시연 서버에서 운행 정보를 받아 표시합니다. 계정별 시간표와 즐겨찾기는 서버의 SQLite 데이터베이스에 저장됩니다.
+
+<details>
+<summary>서버 시연용 화면 보기 (17장)</summary>
+
+| 홈 화면 | 운행 현황 | 층 선택 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/server-demo/home.webp" width="225" alt="홈 화면"> | <img src="docs/screenshots/server-demo/elevator-status-list.webp" width="225" alt="운행 현황"> | <img src="docs/screenshots/server-demo/route-floor-selection.webp" width="225" alt="층 선택"> |
+
+| 직행 추천 | 출발층 도면 | 목적층 도면 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/server-demo/direct-recommendation.webp" width="225" alt="직행 추천"> | <img src="docs/screenshots/server-demo/floor-plan-departure.webp" width="225" alt="출발층 도면"> | <img src="docs/screenshots/server-demo/floor-plan-destination.webp" width="225" alt="목적층 도면"> |
+
+| 층별 호기 목록 | 문 열림 | 운행 상세 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/server-demo/floor-elevator-list.webp" width="225" alt="층별 호기 목록"> | <img src="docs/screenshots/server-demo/elevator-door-open.webp" width="225" alt="문 열림"> | <img src="docs/screenshots/server-demo/elevator-operation-details.webp" width="225" alt="운행 상세"> |
+
+| 수업 등록 | 주간 시간표 | 수업 경로 추천 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/server-demo/course-registration.webp" width="225" alt="수업 등록"> | <img src="docs/screenshots/server-demo/timetable.webp" width="225" alt="주간 시간표"> | <img src="docs/screenshots/server-demo/class-route-recommendation.webp" width="225" alt="수업 경로 추천"> |
+
+| 빈 시간표 | 다음 수업 |
+| :---: | :---: |
+| <img src="docs/screenshots/server-demo/timetable-empty.webp" width="225" alt="빈 시간표"> | <img src="docs/screenshots/server-demo/next-class.webp" width="225" alt="다음 수업"> |
+
+| 로그인 | 회원가입 | 즐겨찾기 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/server-demo/login.webp" width="225" alt="로그인"> | <img src="docs/screenshots/server-demo/registration.webp" width="225" alt="회원가입"> | <img src="docs/screenshots/server-demo/favorites.webp" width="225" alt="즐겨찾기"> |
 
 </details>
 
@@ -184,11 +153,11 @@ flowchart LR
 
 ### 일반용
 
-[일반용 APK](apk/CAU-lift-release.apk)를 설치하고 **CAU lift**를 엽니다. 서버 실행이나 `adb reverse`가 필요 없습니다. 로그인 없이 **B6 → 12층**을 선택하면 B3에서 갈아타는 경로와 두 구간의 추천 호기를 확인할 수 있습니다.
+[일반용 APK](apk/CAU-lift-release.apk)를 설치하고 **CAU lift**를 엽니다. 서버 실행이나 `adb reverse`가 필요 없습니다. 로그인 없이 **B6 → 12층**을 선택하면 환승 경로를 확인할 수 있습니다. 위 화면에서는 1층에서 환승합니다. 환승층에 도착하면 **다음 호기 추천**을 눌러 남은 구간의 추천을 받으세요.
 
-최신 소스를 빌드한 일반용 앱에서는 **⋮ → 로그인 → 회원가입**에서 기기 내 계정을 생성합니다. 로그인 정보는 서버에 전송되지 않으며 계정과 즐겨찾기·시간표는 앱 종료 후에도 유지됩니다. 시간표와 즐겨찾기는 로그인한 상태에서 이용합니다. 기존 공식 릴리스 APK의 임시 계정 동작과는 구분됩니다.
+**로그인 → 회원가입**에서 기기 내 계정을 생성합니다. 로그인 정보는 서버에 전송되지 않으며 계정과 즐겨찾기·시간표는 앱 종료 후에도 유지됩니다. 시간표와 즐겨찾기는 로그인한 상태에서 이용합니다.
 
-최신 변경 소스의 빌드 명령은 [Android 앱 개발 안내](project/04-app-frontend/README.md#apk-빌드)를 참고하세요. 공식 서명키로 재빌드하고 기기에서 테스트한 후 배포해야 합니다.
+빌드 명령은 [Android 앱 개발 안내](project/04-app-frontend/README.md#apk-빌드)를 참고하세요. 공식 서명키로 재빌드하고 기기에서 테스트한 후 배포해야 합니다.
 
 저장소 루트에서 ADB로 설치하고 실행할 수도 있습니다.
 
@@ -228,7 +197,7 @@ adb shell am start -W -n com.cau.lift/com.cau.lift.MainActivity
 | 경로 | 내용 |
 | --- | --- |
 | [apk/](apk/) | 일반용·서버 시연용 APK와 이전 디버그 빌드 |
-| [docs/](docs/) | 프로젝트 기획 배경, 변경 내역과 버전별 스크린샷 |
+| [docs/](docs/) | 프로젝트 기획 배경, 변경 내역과 [빌드별 스크린샷](docs/screenshots/README.md) |
 | [project/01-planning/](project/01-planning/) | 프로젝트 기획 |
 | [project/02-uiux/](project/02-uiux/) | 화면 설계와 UI/UX |
 | [project/03-backend-db/](project/03-backend-db/) | Python 시연 서버와 데이터베이스 |
