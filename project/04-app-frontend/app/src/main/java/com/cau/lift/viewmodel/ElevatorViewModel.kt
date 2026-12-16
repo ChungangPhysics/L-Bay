@@ -76,6 +76,19 @@ class ElevatorViewModel(
         }
     }
 
+    fun confirmTransferArrival(
+        floor: Int,
+        expectedDeparture: Int?,
+        expectedDestination: Int?,
+    ) {
+        val current = _route.value
+        if (expectedDeparture == null || expectedDestination == null ||
+            current.departureFloor != expectedDeparture || current.destinationFloor != expectedDestination ||
+            floor !in building310Floors || floor == expectedDeparture || floor == expectedDestination) return
+        selectElevator(null)
+        setDepartureFloor(floor)
+    }
+
     fun applyClassRoute(destinationFloor: Int, previousClassFloor: Int?) {
         if (destinationFloor !in building310Floors) return
         val departureFloor = _manualDepartureFloor.value ?: previousClassFloor?.takeIf { it in building310Floors }

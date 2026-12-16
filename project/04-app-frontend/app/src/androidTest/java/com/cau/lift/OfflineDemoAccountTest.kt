@@ -15,15 +15,21 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class OfflineDemoAccountTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    private fun demo() = AccountRepository(EncryptedTokenStore(context), offlineDemo = true)
+    private val store by lazy { EncryptedTokenStore(context, "local-account-test-" + UUID.randomUUID()) }
+    private fun demo() = AccountRepository(store, offlineDemo = true)
 
-    @Test fun registrationAndAuthenticationAreLocalAndTemporary() = runBlocking {
+    @After fun clean() {
+        store.localAccountsStore().clear()
+    }
+
+    @Test fun registrationAndAuthenticationSurviveRepositoryRecreation() = runBlocking {
         val account = demo()
         account.restoreSession()
         assertEquals(SessionPhase.SIGNED_OUT, account.session.value.phase)
@@ -39,8 +45,15 @@ class OfflineDemoAccountTest {
         assertEquals("guest1", account.session.value.username)
         account.logout()
         assertNull(account.accessToken())
-        val missing = runCatching { demo().login("guest1", password) }.exceptionOrNull()
-        assertEquals(401, (missing as AccountRequestException).statusCode)
+        val reopened = demo()
+        reopened.restoreSession()
+        assertEquals(SessionPhase.SIGNED_OUT, reopened.session.value.phase)
+        reopened.login("guest1", password)
+        assertEquals("guest1", reopened.session.value.username)
+        assertEquals(SessionPhase.SIGNED_IN, reopened.session.value.phase)
+        val stored = requireNotNull(store.localAccountsStore().read())
+        assertFalse(stored.contains(password))
+        assertTrue(stored.contains("verifier"))
     }
 
     @Test fun favoritesAndCoursesAreSeparatePerAccountAndSurviveLogout() = runBlocking {
@@ -66,15 +79,23 @@ class OfflineDemoAccountTest {
         assertTrue(timetable.list(second).isEmpty())
         assertTrue(runCatching { favorites.list(first) }.exceptionOrNull() is CancellationException)
         account.logout()
-        account.login("guest1", password)
-        val current = checkNotNull(account.accessToken())
+        val reopened = demo()
+        reopened.login("guest1", password)
+        val current = checkNotNull(reopened.accessToken())
+        val restoredFavorites = FavoritesRepository(reopened)
+        val restoredTimetable = TimetableRepository(reopened, prefs)
         assertNotEquals(first, current)
-        assertEquals(listOf(favorite), favorites.list(current))
-        assertEquals(listOf(course), timetable.list(current))
-        favorites.delete(current, favorite.elevatorId)
-        timetable.delete(current, course.id)
-        assertTrue(favorites.list(current).isEmpty())
-        assertTrue(timetable.list(current).isEmpty())
+        assertEquals(listOf(favorite), restoredFavorites.list(current))
+        assertEquals(listOf(course), restoredTimetable.list(current))
+        restoredFavorites.delete(current, favorite.elevatorId)
+        restoredTimetable.delete(current, course.id)
+        reopened.logout()
+        val another = demo()
+        another.login("guest1", password)
+        val afterDelete = checkNotNull(another.accessToken())
+        assertTrue(FavoritesRepository(another).list(afterDelete).isEmpty())
+        assertTrue(TimetableRepository(another, prefs).list(afterDelete).isEmpty())
         assertTrue(prefs.all.isEmpty())
     }
 }
+

@@ -190,6 +190,12 @@ internal fun CourseEditor(
                                 localError = null
                             },
                         )
+                        FirstClassDepartureField(
+                            courses = courses,
+                            editedId = id,
+                            draftMeetings = meetings.map { it.meeting },
+                            meeting = row.meeting,
+                        )
                     }
                     TextButton(
                         onClick = {

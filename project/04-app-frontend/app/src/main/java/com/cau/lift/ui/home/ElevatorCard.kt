@@ -9,6 +9,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -46,13 +50,16 @@ fun ElevatorCard(
     onShowOnMap: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    recommended: Boolean = false,
 ) {
     val accent = if (enabled) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.onSurfaceVariant
 
     Card(
         onClick = onClick,
-        modifier = modifier.semantics { this.selected = selected },
+        modifier = modifier
+            .height((200f * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp)
+            .semantics { this.selected = selected },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
@@ -62,16 +69,17 @@ fun ElevatorCard(
             },
         ),
         border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outline,
+            width = if (recommended) 2.dp else 1.dp,
+            color = if (recommended) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
         ),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = number?.let { planElevators[it]?.displayName } ?: elevator.id,
+                text = if (recommended && number != null) "★ 추천  ${number}번"
+                    else number?.let { planElevators[it]?.displayName } ?: elevator.id,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -79,8 +87,9 @@ fun ElevatorCard(
             if (fresh) {
                 ElevatorMovement(elevator, enabled, accent)
             }
-            Text(elevator.observationLabel(nowMillis), style = MaterialTheme.typography.bodySmall)
+            if (!fresh) Text(elevator.observationLabel(nowMillis), style = MaterialTheme.typography.bodySmall)
             val boardingLabel = when {
+                recommendationLabel == "추천" -> null
                 recommendationLabel != null -> recommendationLabel
                 fresh && elevator.operationStatus == OperationStatus.NORMAL && elevator.isFull -> "만차"
                 else -> null
@@ -88,6 +97,7 @@ fun ElevatorCard(
             if (boardingLabel != null) {
                 Text(boardingLabel, color = accent, style = MaterialTheme.typography.labelMedium)
             }
+            Spacer(Modifier.weight(1f))
             if (showMapButton) {
                 TextButton(onClick = onShowOnMap) { Text("도면에서 보기") }
             }

@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModel
 import android.content.pm.ApplicationInfo
 import com.cau.lift.data.repository.HttpElevatorRepository
 import com.cau.lift.data.repository.MockElevatorRepository
+import com.cau.lift.data.repository.FirstClassDepartureStore
 import androidx.compose.material3.Text
 import android.content.Context
 import androidx.lifecycle.viewmodel.initializer
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirstClassDepartureStore.initialize(this)
         enableEdgeToEdge()
         lifecycleScope.launch {
             var previousSession: String? = null
@@ -134,3 +136,4 @@ fun GreetingPreview() {
         Greeting("Android")
     }
 }
+

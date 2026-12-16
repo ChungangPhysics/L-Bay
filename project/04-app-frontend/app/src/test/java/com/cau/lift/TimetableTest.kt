@@ -5,6 +5,7 @@ import com.cau.lift.data.model.Course
 import com.cau.lift.data.model.floorFor310Room
 import com.cau.lift.data.model.legacy310Room
 import com.cau.lift.data.model.nextClassRoute
+import com.cau.lift.data.model.nextClassRouteWithFirstDeparture
 import com.cau.lift.data.model.routeFloor
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -14,8 +15,58 @@ import org.junit.Test
 
 class TimetableTest {
     private val monday = LocalDate.of(2026, 11, 30)
-    private val earlier = course(1, start = 540, end = 600, floor = -1)
+    private val earlier = course(1, start = 540, end = 630, floor = -1)
     private val next = course(2, start = 660, end = 720, floor = 3)
+
+    @Test
+    fun firstClassUsesConfiguredDepartureAndLaterClassUsesPreviousRoom() {
+        val courses = listOf(earlier, next)
+        val configured = { day: Int -> if (day == 1) -6 else null }
+        val first = requireNotNull(nextClassRouteWithFirstDeparture(courses, monday.atTime(8, 30), configured))
+        assertEquals(-6, first.departureFloor)
+        assertEquals(true, first.usesConfiguredFirstDeparture)
+        val later = requireNotNull(nextClassRouteWithFirstDeparture(courses, monday.atTime(10, 30), configured))
+        assertEquals(-1, later.departureFloor)
+        assertEquals(false, later.usesConfiguredFirstDeparture)
+        assertNull(nextClassRouteWithFirstDeparture(courses, monday.atTime(12, 0), configured))
+        assertNull(nextClassRouteWithFirstDeparture(courses, monday.atTime(7, 59), configured))
+        assertNull(nextClassRouteWithFirstDeparture(courses, monday.plusDays(1).atTime(8, 0), configured))
+        val morning = requireNotNull(nextClassRouteWithFirstDeparture(courses, monday.atTime(8, 0), configured))
+        assertEquals(-6, morning.departureFloor)
+        val missing = requireNotNull(nextClassRouteWithFirstDeparture(courses, monday.atTime(8, 30)) { null })
+        assertNull(missing.departureFloor)
+        val invalid = requireNotNull(nextClassRouteWithFirstDeparture(courses, monday.atTime(8, 30)) { 99 })
+        assertNull(invalid.departureFloor)
+    }
+
+    @Test
+    fun dailyRecommendationIsVisibleFromEightUntilLastClassEnds() {
+        val tuesday = next.copy(meetings = listOf(next.meetings.single().copy(day = 2)))
+        val courses = listOf(earlier, next, tuesday)
+        fun route(day: LocalDate, hour: Int, minute: Int) =
+            nextClassRouteWithFirstDeparture(courses, day.atTime(hour, minute)) { -6 }
+        assertNull(route(monday, 7, 59))
+        assertEquals(earlier, route(monday, 8, 0)?.course)
+        assertEquals(next, route(monday, 10, 30)?.course)
+        assertEquals(next, route(monday, 11, 59)?.course)
+        assertNull(route(monday, 12, 0))
+        assertNull(route(monday.plusDays(1), 7, 59))
+        assertEquals(tuesday, route(monday.plusDays(1), 8, 0)?.course)
+        assertNull(route(monday.plusDays(2), 8, 0))
+    }
+
+    @Test
+    fun consecutiveClassesReusePreviousFloorOnlyForGapsOfAtMostFortyMinutes() {
+        for (gap in listOf(0, 1, 30, 40, 41, 120)) {
+            val following = course(4, 630 + gap, 690 + gap, 7)
+            val candidate = requireNotNull(nextClassRouteWithFirstDeparture(
+                listOf(earlier, following), monday.atTime(10, 30)
+            ) { -6 })
+            assertEquals(following, candidate.course)
+            assertEquals("gap=$gap", if (gap <= 40) -1 else null, candidate.departureFloor)
+            assertEquals(false, candidate.usesConfiguredFirstDeparture)
+        }
+    }
 
     @Test
     fun roomPrefixDeterminesSupportedFloorAndKeepsSubroomNumbers() {
@@ -34,7 +85,7 @@ class TimetableTest {
     fun restoresRoomOnlyRoutesAndHonorsExistingManualFloorsUntilRoomIsEdited() {
         val previous = earlier.copy(meetings = listOf(earlier.meetings.single().copy(place = "B301호", floor = null)))
         val upcoming = next.copy(meetings = listOf(next.meetings.single().copy(place = "310관 1203호", floor = null)))
-        val route = requireNotNull(nextClassRoute(listOf(previous, upcoming), monday.atTime(10, 5)))
+        val route = requireNotNull(nextClassRoute(listOf(previous, upcoming), monday.atTime(10, 30)))
         assertEquals(-3, route.departureFloor)
         assertEquals(12, route.meeting.routeFloor)
         assertEquals(2, route.meeting.copy(floor = 2).routeFloor)
@@ -42,7 +93,7 @@ class TimetableTest {
 
     @Test
     fun choosesOngoingOrUpcomingClassAndUsesLastSameDayStop() {
-        val endOfEarlier = monday.atTime(10, 0)
+        val endOfEarlier = monday.atTime(10, 30)
         val before = requireNotNull(nextClassRoute(listOf(next, earlier), endOfEarlier))
         assertEquals(next, before.course)
         assertEquals(monday, before.date)
@@ -63,8 +114,8 @@ class TimetableTest {
 
     @Test
     fun doesNotGuessWhichOfTwoConflictingLatestClassesWasAttended() {
-        val other = course(3, start = 550, end = 600, floor = 2)
-        val route = requireNotNull(nextClassRoute(listOf(earlier, other, next), monday.atTime(10, 0)))
+        val other = course(3, start = 550, end = 630, floor = 2)
+        val route = requireNotNull(nextClassRoute(listOf(earlier, other, next), monday.atTime(10, 30)))
         assertEquals(next, route.course)
         assertNull(route.departureFloor)
     }

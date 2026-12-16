@@ -69,14 +69,13 @@ internal fun NextClassCard(
                 TextButton(onClick = onOpenTimetable) { Text("시간표에서 호수 입력") }
             } else {
                 val suggested = next.departureFloor
-                Text(
-                    when {
-                        manualDepartureFloor != null -> "선택한 현재층 · ${manualDepartureFloor.floorLabel()}"
-                        suggested != null -> "이전 수업 기준 출발층 · ${suggested.floorLabel()}"
-                        else -> "목적층을 적용한 뒤 현재층을 선택해 주세요."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                val departureLabel = when {
+                    next.usesConfiguredFirstDeparture && suggested != null -> "첫 수업 출발층 · ${suggested.floorLabel()}"
+                    suggested != null -> "연강 출발층 · ${suggested.floorLabel()}"
+                    manualDepartureFloor != null -> "선택한 현재층 · ${manualDepartureFloor.floorLabel()}"
+                    else -> null
+                }
+                departureLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 PrimaryActionButton(
                     text = "수업 경로 적용",
                     onClick = { onApplyRoute(destination) },

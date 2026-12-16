@@ -20,8 +20,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
@@ -41,12 +39,7 @@ import com.cau.lift.data.model.floorPlanMarkers
 import com.cau.lift.data.model.planElevators
 import kotlin.math.abs
 
-private const val FOCUSED_ZOOM = 3f
-private val grayscale = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-
-private fun planColorFilter(departure: Int?, destination: Int?): ColorFilter? =
-    if (departure != null && destination != null) grayscale else null
-
+private const val FOCUSED_ZOOM = 1.5f
 private val floorPlans = mapOf(
     -6 to R.drawable.floor_plan_b6, -5 to R.drawable.floor_plan_b5,
     -4 to R.drawable.floor_plan_b4, -3 to R.drawable.floor_plan_b3,
@@ -72,14 +65,13 @@ private fun BoxScope.FloorPlanDrawing(
     zoom: Float = 1f,
     transfer: TransferMapRoute? = null,
 ) {
-    val filter = planColorFilter(departureFloor, destinationFloor)
     val title = "310관 ${floor.floorLabel()} 안내도"
     Canvas(modifier.matchParentSize().semantics { contentDescription = title }) {
         val page = floorPlanPageSize(size.width, size.height) * zoom
         drawRect(Color.White, center - page.center + pan, page)
         val origin = center - imageSize.center + pan
         translate(origin.x, origin.y) {
-            with(painter) { draw(imageSize, colorFilter = filter) }
+            with(painter) { draw(imageSize) }
         }
         if (transfer?.floor == floor) drawTransferConnection(transfer, imageSize, origin)
     }

@@ -51,7 +51,7 @@ fun ElevatorDetailScreen(
                         Text("엘리베이터 상세", style = MaterialTheme.typography.titleLarge)
                     }
                 }
-                Text("모의 운행 정보",
+                Text("운행 정보",
                     modifier = Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.labelMedium)
                 favoriteContent()
@@ -73,8 +73,8 @@ fun ElevatorDetailScreen(
                                 Text("안내 ${plan.number}번 · 도면상 비상용. 일반 탑승 가능 여부 확인 전")
                             }
                             val observedNow = nowMillis
-                            Text(elevator.observationLabel(observedNow), style = MaterialTheme.typography.labelMedium)
                             if (!elevator.hasFreshObservation(observedNow)) {
+                                Text(elevator.observationLabel(observedNow), style = MaterialTheme.typography.labelMedium)
                                 DetailInfoRow("정차층", formatStopFloors(elevator.servedFloors).ifEmpty { "정보 없음" })
                                 return@details
                             }
@@ -98,7 +98,7 @@ fun ElevatorDetailScreen(
                                 style = MaterialTheme.typography.bodySmall)
                             HorizontalDivider()
                             DetailInfoRow("정차층", formatStopFloors(elevator.servedFloors).ifEmpty { "정보 없음" })
-                            Text("예정 정차층 (Mock 목적층)", style = MaterialTheme.typography.labelLarge)
+                            Text("예정 정차층", style = MaterialTheme.typography.labelLarge)
                             Text(elevator.destinationFloors.joinToString(" · ") { it.floorLabel() }
                                 .ifEmpty { "없음" })
                         }

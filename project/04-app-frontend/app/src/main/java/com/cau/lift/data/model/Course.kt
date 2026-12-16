@@ -62,6 +62,7 @@ data class NextClassRoute(
     val meeting: ClassMeeting,
     val date: LocalDate,
     val departureFloor: Int?,
+    val usesConfiguredFirstDeparture: Boolean = false,
 )
 
 fun nextClassRoute(courses: List<Course>, now: LocalDateTime): NextClassRoute? {
@@ -79,11 +80,33 @@ fun nextClassRoute(courses: List<Course>, now: LocalDateTime): NextClassRoute? {
         val departureFloor = if (offset == 0L) {
             val ended = meetings.map { it.second }.filter { it.endMinute <= currentMinute }
             val latestEnd = ended.maxOfOrNull { it.endMinute }
-            ended.filter { it.endMinute == latestEnd }.map { it.routeFloor }.distinct().singleOrNull()
+            // A short gap can be treated as a consecutive class; a longer break needs a current floor.
+            if (latestEnd != null && meeting.startMinute - latestEnd in 0..40) {
+                ended.filter { it.endMinute == latestEnd }.map { it.routeFloor }.distinct().singleOrNull()
+            } else null
         } else null
         return NextClassRoute(course, meeting, date, departureFloor)
     }
     return null
+}
+
+/** First class is decided by the earliest start time on the requested weekday. */
+fun firstClassStart(courses: List<Course>, day: Int): Int? =
+    courses.asSequence().flatMap { it.meetings.asSequence() }
+        .filter { it.day == day }.minOfOrNull { it.startMinute }
+
+fun nextClassRouteWithFirstDeparture(
+    courses: List<Course>,
+    now: LocalDateTime,
+    firstDeparture: (Int) -> Int?,
+): NextClassRoute? {
+    if (now.hour < 8) return null
+    val next = nextClassRoute(courses, now) ?: return null
+    if (next.date != now.toLocalDate()) return null
+    val meeting = next.meeting
+    if (firstClassStart(courses, meeting.day) != meeting.startMinute) return next
+    val floor = firstDeparture(meeting.day)?.takeIf { it in building310Floors } ?: return next
+    return next.copy(departureFloor = floor, usesConfiguredFirstDeparture = true)
 }
 
 private val courseIdPattern = Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")

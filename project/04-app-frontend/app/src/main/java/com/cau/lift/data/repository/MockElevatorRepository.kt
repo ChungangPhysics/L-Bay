@@ -8,6 +8,7 @@ import com.cau.lift.data.model.PlanElevator
 import com.cau.lift.data.model.building310Floors
 import com.cau.lift.data.model.planElevators
 import kotlin.math.abs
+import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -20,11 +21,12 @@ private const val OBSERVATION_INTERVAL_MILLIS = 500L
 class MockElevatorRepository(
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val elapsedNanos: () -> Long = System::nanoTime,
+    private val random: Random = Random.Default,
 ) : ElevatorRepository {
     private val startedAt = elapsedNanos()
     private val cycles = planElevators.values.mapNotNull { plan ->
         val stops = plan.stops?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-        ElevatorCycle(plan, stops)
+        ElevatorCycle(plan, stops, random)
     }
     override fun getElevators(): List<Elevator> {
         val elapsedMillis = (elapsedNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L
@@ -40,22 +42,34 @@ class MockElevatorRepository(
     }
 }
 
-private class ElevatorCycle(private val plan: PlanElevator, private val stops: List<Int>) {
-    // 끝 층에서 건물 반대편으로 건너뛰지 않도록 중간 정차층을 역순으로 이어 붙인다.
-    private val route = stops + stops.drop(1).dropLast(1).asReversed()
+private class ElevatorCycle(
+    private val plan: PlanElevator,
+    private val stops: List<Int>,
+    random: Random,
+) {
+    // 전체 정차 가능 층은 유지하고, 한 운행에 필요한 중간 정차층만 무작위로 선택한다.
+    // 양 끝 층은 포함하여 한쪽 방향에만 운행이 몰리지 않게 한다.
+    private val selectedStops = if (stops.size <= 2) stops else {
+        val count = random.nextInt(3, minOf(5, stops.size) + 1)
+        (listOf(stops.first(), stops.last()) +
+            stops.drop(1).dropLast(1).shuffled(random).take(count - 2)).sorted()
+    }
+    // 끝 층에서 반대편으로 건너뛰지 않고 선택된 정차층을 따라 왕복한다.
+    private val route = selectedStops + selectedStops.drop(1).dropLast(1).asReversed()
     private val legStarts = route.indices.runningFold(0L) { start, index ->
         val from = building310Floors.indexOf(route[index])
         val to = building310Floors.indexOf(route[(index + 1) % route.size])
         start + PARKED_MILLIS + abs(to - from) * FLOOR_TRAVEL_MILLIS
     }
-    private val offset = legStarts[(plan.number - 1) % stops.size] + (plan.number - 1) * 500L
+    private val offset = legStarts[(plan.number - 1) % route.size] + (plan.number - 1) * 500L
 
     fun snapshot(elapsedMillis: Long, observedAtMillis: Long): Elevator {
         val phase = (elapsedMillis + offset) % legStarts.last()
         val leg = legStarts.indexOfLast { it <= phase }
         val timeIntoLeg = phase - legStarts[leg]
         val floor = route[leg]
-        val upcoming = (1..minOf(3, route.size - 1)).map { route[(leg + it) % route.size] }
+        // 무작위로 선택된 예정 정차층을 왕복 운행 순서대로 빠짐없이 제공한다.
+        val upcoming = (1..route.size).map { route[(leg + it) % route.size] }
         val direction = if (timeIntoLeg < PARKED_MILLIS || upcoming.isEmpty()) {
             Direction.IDLE
         } else if (upcoming.first() > floor) {
