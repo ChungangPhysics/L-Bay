@@ -99,8 +99,7 @@ fun ElevatorDetailScreen(
                             HorizontalDivider()
                             DetailInfoRow("정차층", formatStopFloors(elevator.servedFloors).ifEmpty { "정보 없음" })
                             Text("예정 정차층", style = MaterialTheme.typography.labelLarge)
-                            Text(elevator.destinationFloors.joinToString(" · ") { it.floorLabel() }
-                                .ifEmpty { "없음" })
+                            UpcomingStops(elevator)
                         }
                     }
                 }
