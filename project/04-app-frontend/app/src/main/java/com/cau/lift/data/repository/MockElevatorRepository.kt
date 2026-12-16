@@ -68,11 +68,8 @@ private class ElevatorCycle(
         val leg = legStarts.indexOfLast { it <= phase }
         val timeIntoLeg = phase - legStarts[leg]
         val floor = route[leg]
-        // 가까운 예정 정차층만 운행 순서대로, 같은 층이 반복되기 전까지 표시한다.
-        val seen = mutableSetOf<Int>()
-        val upcoming = (1..minOf(4, route.size))
-            .map { route[(leg + it) % route.size] }
-            .takeWhile { seen.add(it) }
+        // 무작위로 선택된 예정 정차층을 왕복 운행 순서대로 빠짐없이 제공한다.
+        val upcoming = (1..route.size).map { route[(leg + it) % route.size] }
         val direction = if (timeIntoLeg < PARKED_MILLIS || upcoming.isEmpty()) {
             Direction.IDLE
         } else if (upcoming.first() > floor) {

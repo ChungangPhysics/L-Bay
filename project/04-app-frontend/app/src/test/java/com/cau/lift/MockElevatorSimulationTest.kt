@@ -29,9 +29,12 @@ class MockElevatorSimulationTest {
             elapsedMillis = time
             for (elevator in repository.getElevators()) {
                 assertTrue(elevator.currentFloor in building310Floors)
-                assertTrue(elevator.destinationFloors.size in 1..4)
-                assertTrue(elevator.destinationFloors.all { it in elevator.servedFloors })
-                assertEquals(elevator.destinationFloors.size, elevator.destinationFloors.distinct().size)
+                val selectedStops = elevator.destinationFloors.distinct()
+                assertTrue(selectedStops.size in 3..minOf(5, elevator.servedFloors.size))
+                assertTrue(selectedStops.all { it in elevator.servedFloors })
+                assertTrue(elevator.servedFloors.first() in selectedStops)
+                assertTrue(elevator.servedFloors.last() in selectedStops)
+                assertEquals(2 * selectedStops.size - 2, elevator.destinationFloors.size)
                 if (elevator.direction == Direction.IDLE) {
                     assertTrue(elevator.currentFloor in elevator.servedFloors)
                 } else {
@@ -72,7 +75,7 @@ class MockElevatorSimulationTest {
         assertTrue(routes.all { it.servedFloors == repository.getElevators().single { car ->
             car.id == "mock-elevator-2"
         }.servedFloors })
-        assertTrue(routes.all { it.destinationFloors.size in 1..4 })
+        assertTrue(routes.all { it.destinationFloors.size == 2 * it.destinationFloors.distinct().size - 2 })
     }
 
     @Test
