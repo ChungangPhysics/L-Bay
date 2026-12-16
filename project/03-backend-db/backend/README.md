@@ -31,7 +31,7 @@ curl http://127.0.0.1:8000/api/v1/elevators
 
 ## Android 연결
 
-**서버 연동 시연에는 디버그 APK를 사용합니다.** [앱 진입점](../../04-app-frontend/app/src/main/java/com/cau/lift/MainActivity.kt)에서 디버그 빌드는 HTTP로 운행 정보를 조회하고, 일반 릴리스는 앱 내부의 `MockElevatorRepository`로 운행 정보를 생성합니다.
+서버와 연동하려면 [서버 시연용 APK](../../../apk/CAU-lift-server-demo.apk)를 설치하고 **CAU lift 시연**을 엽니다. [일반용 APK](../../../apk/CAU-lift-release.apk)는 앱 내부에서 모의 운행 정보를 생성합니다. [두 APK의 차이](../../../README.md#apk-다운로드)를 확인하세요.
 
 1. Android 8.0(API 26) 이상 에뮬레이터를 실행하거나 USB 디버깅을 허용한 기기를 연결합니다. 두 번째 터미널에서 Android SDK Platform-Tools의 `adb`를 사용합니다. 기기가 여러 대라면 이후 명령에 `adb -s <일련번호>`를 사용하세요.
 
@@ -40,13 +40,14 @@ curl http://127.0.0.1:8000/api/v1/elevators
    adb reverse tcp:8000 tcp:8000
    ```
 
-2. 저장소 루트에 `apk/CAU-lift-v1.0.apk`가 있으면 아래 명령으로 설치합니다. 이미 디버그 앱이 설치되어 있으면 설치 단계를 건너뛸 수 있습니다.
+2. 저장소 루트에서 서버 시연용 앱을 설치하고 실행합니다.
 
    ```sh
-   adb install -r apk/CAU-lift-v1.0.apk
+   adb install -r apk/CAU-lift-server-demo.apk
+   adb shell am start -W -n com.cau.lift.demo/com.cau.lift.MainActivity
    ```
 
-   APK가 없으면 JDK 25와 Android SDK 37을 준비하고 저장소 루트에서 직접 빌드해 설치합니다. Windows에서는 `sh gradlew` 대신 `.\gradlew.bat`을 사용하세요.
+   개발용 디버그 앱으로 연결할 경우에는 JDK 25와 Android SDK 37을 준비하고 저장소 루트에서 다음 명령으로 빌드해 설치합니다. Windows에서는 `sh gradlew` 대신 `.\gradlew.bat`을 사용하세요.
 
    ```sh
    cd project/04-app-frontend
@@ -54,9 +55,9 @@ curl http://127.0.0.1:8000/api/v1/elevators
    adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
 
-3. **CAU lift**를 열어 하단의 **모의 데이터 · 서버 연결됨**과 관측 시각 갱신을 확인합니다. [기본 접속 주소](../../04-app-frontend/app/src/main/java/com/cau/lift/data/repository/BackendConfig.kt)는 `http://127.0.0.1:8000`입니다. 에뮬레이터와 USB 기기 모두 `adb reverse`로 이 주소를 컴퓨터의 서버에 연결할 수 있습니다.
+3. **CAU lift 시연**(디버그 빌드는 **CAU lift**)에서 하단의 **모의 데이터 · 서버 연결됨**과 관측 시각 갱신을 확인합니다. [기본 접속 주소](../../04-app-frontend/app/src/main/java/com/cau/lift/data/repository/BackendConfig.kt)는 `http://127.0.0.1:8000`입니다. 에뮬레이터와 USB 기기 모두 `adb reverse`로 이 주소를 컴퓨터의 서버에 연결할 수 있습니다.
 
-최신 디버그 앱에서 [홈 ⋮ → 서버 설정](../../04-app-frontend/README.md#서버-설정)을 열고 **연결 테스트**를 누르면 로그인 없이 `GET /api/v1/elevators`로 모의 운행 정보를 확인합니다.
+서버 시연용 앱과 디버그 앱에서 [홈 ⋮ → 서버 설정](../../04-app-frontend/README.md#서버-설정)을 열고 **연결 테스트**를 누르면 로그인 없이 `GET /api/v1/elevators`로 모의 운행 정보를 확인합니다.
 
 - **Android 에뮬레이터**에서는 `10.0.2.2:8000`으로 컴퓨터의 시연 서버에 직접 연결할 수 있습니다. Android 17 이상에서 내부망 접속 시 주변 기기 권한을 요청할 수 있습니다.
 - **실물 기기**에서 내부망 IP를 사용하려면 해당 주소로 접속 가능한 서버가 필요합니다. 기본 Python 서버는 컴퓨터의 루프백 주소에서만 요청을 받으므로 위의 USB 연결을 사용하세요.

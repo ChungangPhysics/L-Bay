@@ -11,15 +11,23 @@
   <img src="https://img.shields.io/badge/Python-3776AB?logo=python&amp;logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&amp;logoColor=white" alt="SQLite">
 </p>
-<p align="center">
-  <a href="apk/CAU-lift-server-demo.apk"><strong>시연용 APK 다운로드</strong></a>
-</p>
+
+## APK 다운로드
+
+Android 8.0 이상에서 바로 실행하려면 **일반용**을 설치하세요. 별도 서버가 필요 없습니다. 두 앱 모두 **시뮬레이션 데이터**를 사용하며 실제 승강기에는 연결하지 않습니다.
+
+| 용도 | APK 다운로드 | 앱 이름 | 운행 정보와 계정 |
+| --- | --- | --- | --- |
+| **일반 실행·평가용** | [CAU-lift-release.apk](https://github.com/ChungangPhysics/L-Bay/releases/latest/download/CAU-lift-release.apk) | CAU lift | 앱 내부 모의 운행 · 임시 데모 계정 |
+| **서버 연동 시연용** | [CAU-lift-server-demo.apk](https://github.com/ChungangPhysics/L-Bay/releases/latest/download/CAU-lift-server-demo.apk) | CAU lift 시연 | Python 서버 모의 운행 · SQLite에 계정별 데이터 저장 |
+
+[일반용 실행 방법](#일반용) · [서버 시연용 연결 방법](#서버-시연용) · [최신 릴리스](https://github.com/ChungangPhysics/L-Bay/releases/latest)
+
+`apk/CAU-lift-v1.0.apk`는 이전 디버그 빌드입니다.
 
 ## 프로젝트 소개
 
 CAU lift는 중앙대학교 310관에서 출발층과 목적층에 맞는 엘리베이터를 찾는 Android 앱입니다. B6~12층 도면에서 호기 위치를 확인하고, 다음 수업의 강의실 층을 목적층으로 설정할 수 있습니다.
-
-> 시연판에 표시되는 현재층, 운행 방향, 문 상태는 **Python 서버가 생성한 시뮬레이션 데이터**입니다. 실제 엘리베이터 운행 데이터는 사용하지 않습니다.
 
 ## 주요 기능
 
@@ -27,7 +35,7 @@ CAU lift는 중앙대학교 310관에서 출발층과 목적층에 맞는 엘리
 - **직행·환승 추천** · 출발층과 목적층에 모두 정차하는 호기를 추천합니다. 직행이 어려우면 1회 환승 후보와 환승층 도면을 표시합니다.
 - **주간 시간표** · 수업 시간과 강의실을 등록하고, 홈에서 다음 310관 수업으로 가는 경로를 엽니다. 게스트 시간표는 기기에 저장됩니다.
 - **앱 계정과 즐겨찾기** · 로그인하면 계정별 시간표와 즐겨찾기 호기·메모를 저장할 수 있습니다. 기기에 등록한 수업을 계정으로 가져올 수 있습니다.
-- **홈 더보기(⋮)** · 홈 오른쪽 위에서 로그인하거나 로그아웃할 수 있습니다. 최신 소스의 디버그 빌드에서는 [서버 설정](project/04-app-frontend/README.md#서버-설정)을 열어 모의 운행 서버 주소를 변경하고 연결을 테스트할 수 있습니다.
+- **홈 더보기(⋮)** · 홈 오른쪽 위에서 로그인하거나 로그아웃할 수 있습니다. 서버 시연용 앱과 디버그 빌드에서는 [서버 설정](project/04-app-frontend/README.md#서버-설정)을 열어 모의 운행 서버 주소를 변경하고 연결을 테스트할 수 있습니다.
 
 ## 앱 화면
 
@@ -146,7 +154,8 @@ flowchart LR
     UI["Android · Compose / Material 3"] --> VM["ViewModel / StateFlow"]
     VM --> Repo["Repository"]
     Repo --> Local["기기 · 게스트 시간표"]
-    Repo -->|"HTTP / JSON · adb reverse 또는 직접 연결"| API["Python 시연 서버"]
+    Repo -->|"일반용"| Mock["앱 내부 모의 운행 · 임시 계정"]
+    Repo -->|"서버 시연용 · HTTP / JSON"| API["Python 시연 서버"]
     API --> Sim["310관 모의 운행"]
     API --> DB["SQLite · 계정 / 즐겨찾기 / 시간표"]
 ```
@@ -161,6 +170,21 @@ flowchart LR
 | 통신과 저장소 | HTTP/JSON, SQLite, 게스트 시간표 기기 저장 |
 
 ## 실행 및 설치 방법
+
+### 일반용
+
+[일반용 APK](apk/CAU-lift-release.apk)를 설치하고 **CAU lift**를 엽니다. 서버 실행이나 `adb reverse`가 필요 없습니다. 로그인 없이 **B6 → 12층**을 선택하면 B3에서 갈아타는 경로와 두 구간의 추천 호기를 확인할 수 있습니다.
+
+**⋮ → 로그인 → 회원가입**에서 테스트용 아이디와 비밀번호로 데모 계정을 만들 수 있습니다. 로그인 정보는 서버에 전송되지 않습니다. 앱을 완전히 종료하면 데모 계정과 해당 계정의 즐겨찾기·시간표가 사라집니다. 게스트 시간표는 기기에 남습니다.
+
+저장소 루트에서 ADB로 설치하고 실행할 수도 있습니다.
+
+```sh
+adb install -r apk/CAU-lift-release.apk
+adb shell am start -W -n com.cau.lift/com.cau.lift.MainActivity
+```
+
+### 서버 시연용
 
 1. Python 3.10 이상이 설치된 컴퓨터에서 저장소 루트를 열고 서버를 실행합니다. 기본 라이브러리만 사용하며, 서버는 컴퓨터의 `127.0.0.1:8000`에서 대기합니다.
 
@@ -177,13 +201,12 @@ flowchart LR
    adb devices
    adb reverse tcp:8000 tcp:8000
    adb install -r apk/CAU-lift-server-demo.apk
+   adb shell am start -W -n com.cau.lift.demo/com.cau.lift.MainActivity
    ```
 
-3. 기기에서 **CAU lift 시연**을 실행하고 하단의 **모의 데이터 · 서버 연결됨**을 확인합니다. `adb reverse`는 앱이 사용하는 기기 측 `127.0.0.1:8000`을 컴퓨터의 서버에 연결합니다. 서버 시연용과 디버그 빌드는 로컬 HTTP 연결을 허용합니다.
+3. **CAU lift 시연** 하단에 **모의 데이터 · 서버 연결됨**이 표시되는지 확인합니다. `adb reverse`는 기기의 `127.0.0.1:8000`을 컴퓨터의 서버에 연결합니다. 계정 기능은 테스트용 정보로만 시연하세요. 계정별 시간표와 즐겨찾기는 서버의 SQLite DB에 저장됩니다.
 
-서버 없이 실행하려면 [일반 APK](apk/CAU-lift-release.apk)를 설치하고 **CAU lift**를 엽니다. 이 앱은 내부 모의 데이터를 사용합니다.
-
-일반 APK에서는 **⋮ → 로그인 → 회원가입**에서 테스트용 아이디와 비밀번호로 데모 계정을 만들 수 있습니다. 이 정보는 서버에 전송되지 않으며 앱을 완전히 종료하면 데모 계정과 해당 계정의 즐겨찾기·시간표가 사라집니다.
+시연을 마치면 `adb reverse --remove tcp:8000`을 실행하고 서버 터미널에서 Ctrl+C를 누릅니다.
 
 [백엔드 실행 및 API 안내](project/03-backend-db/backend/README.md) · [Android 앱 개발 안내](project/04-app-frontend/README.md)
 
@@ -191,7 +214,7 @@ flowchart LR
 
 | 경로 | 내용 |
 | --- | --- |
-| [apk/](apk/) | 시연용 Android 설치 파일 |
+| [apk/](apk/) | 일반용·서버 시연용 APK와 이전 디버그 빌드 |
 | [docs/](docs/) | 프로젝트 기획 배경과 앱 스크린샷 |
 | [project/01-planning/](project/01-planning/) | 프로젝트 기획 |
 | [project/02-uiux/](project/02-uiux/) | 화면 설계와 UI/UX |
