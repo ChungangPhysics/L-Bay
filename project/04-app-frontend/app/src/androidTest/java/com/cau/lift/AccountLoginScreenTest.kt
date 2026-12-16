@@ -21,6 +21,39 @@ class AccountLoginScreenTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun passwordLengthUpdatesBeforeRegistrationIsSubmitted() {
+        showForm(registering = true)
+        val field = compose.onNodeWithText("비밀번호")
+        val tooShort = compose.onNodeWithText("비밀번호는 8자 이상이어야 합니다")
+        val tooLong = compose.onNodeWithText("비밀번호는 128자 이하여야 합니다")
+        tooShort.assertDoesNotExist()
+        field.performScrollTo().performTextInput("short")
+        tooShort.assertExists()
+        field.performTextReplacement("password")
+        tooShort.assertDoesNotExist()
+        field.performTextReplacement("a".repeat(129))
+        tooLong.assertExists()
+        field.performTextReplacement("a".repeat(128))
+        tooLong.assertDoesNotExist()
+    }
+
+    @Test
+    fun confirmationMismatchUpdatesAsEitherPasswordChanges() {
+        showForm(registering = true)
+        val password = compose.onNodeWithText("비밀번호")
+        val confirmation = compose.onNodeWithText("비밀번호 확인")
+        val mismatch = compose.onNodeWithText("비밀번호가 일치하지 않습니다.")
+        password.performScrollTo().performTextInput("password")
+        mismatch.assertDoesNotExist()
+        confirmation.performScrollTo().performTextInput("passw0rd")
+        mismatch.assertExists()
+        confirmation.performTextReplacement("password")
+        mismatch.assertDoesNotExist()
+        password.performTextReplacement("password2")
+        mismatch.assertExists()
+    }
+
+    @Test
     fun registrationRequiresMatchingConfirmation() {
         val submissions = mutableListOf<Pair<String, String>>()
         showForm(registering = true) { username, password -> submissions.add(username to password) }

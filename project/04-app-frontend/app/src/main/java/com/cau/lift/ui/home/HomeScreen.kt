@@ -11,8 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import com.cau.lift.ui.components.PrimaryActionButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.structuralEqualityPolicy
@@ -26,13 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cau.lift.data.model.Course
-import com.cau.lift.data.model.DoorStatus
-import com.cau.lift.data.model.ElevatorRecommendation
 import com.cau.lift.data.model.RecommendationBlock
 import com.cau.lift.data.model.canRecommend
 import com.cau.lift.data.model.recommendationBlock
@@ -40,7 +35,7 @@ import com.cau.lift.data.model.recommendTransfer
 import com.cau.lift.data.model.building310Floors
 import com.cau.lift.data.model.floorLabel
 import com.cau.lift.data.model.floorPlanMarkers
-import com.cau.lift.data.model.nextClassRoute
+import com.cau.lift.data.repository.FirstClassDepartureStore
 import com.cau.lift.data.model.planElevators
 import com.cau.lift.data.model.recommendElevators
 import com.cau.lift.ui.timetable.NextClassCard
@@ -64,11 +59,22 @@ fun HomeScreen(
     val destinationFloor = route.destinationFloor
     val manualDepartureFloor by viewModel.manualDepartureFloor.collectAsState()
     val campusMinute = if (courses.isEmpty()) null else rememberCampusMinute()
-    val nextClass = remember(courses, campusMinute) { campusMinute?.let { nextClassRoute(courses, it) } }
+    val nextClass = remember(courses, campusMinute) { campusMinute?.let { FirstClassDepartureStore.resolve(courses, it) } }
+    var appliedClassDestination by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Remove only a timetable-owned route; manual destinations remain available at all hours.
+    SideEffect {
+        val applied = appliedClassDestination
+        if (nextClass == null && applied != null) {
+            if (viewModel.route.value.destinationFloor == applied) {
+                viewModel.setDestinationFloor(null)
+                if (viewModel.manualDepartureFloor.value == null) viewModel.setDepartureFloor(null)
+                viewModel.selectElevator(null)
+            }
+            appliedClassDestination = null
+        }
+    }
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
-    var appliedClassDestination by rememberSaveable { mutableStateOf<Int?>(null) }
-    val appliedTimetableFloor = destinationFloor?.takeIf { it == appliedClassDestination }
     // 수신 시각은 카드에 그대로 표시한다. 시계만 바뀔 때는 신선도 경계에서만 화면을 갱신한다.
     val tick = viewModel.nowMillis.collectAsState()
     val freshness by remember(viewModel, elevators) {
@@ -155,6 +161,7 @@ fun HomeScreen(
                         NextClassCard(
                             next = nextClass, campusMinute = campusMinute, manualDepartureFloor = manualDepartureFloor,
                             onApplyRoute = { floor ->
+                                if (nextClass.departureFloor != null) viewModel.setDepartureFloor(null)
                                 viewModel.applyClassRoute(floor, nextClass.departureFloor)
                                 appliedClassDestination = floor
                                 // The two preceding items are the heading and this next-class card.
@@ -184,50 +191,21 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        if (appliedTimetableFloor != null) {
-                            Text(
-                                "수업 목적층 ${appliedTimetableFloor.floorLabel()} 적용",
-                                Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                        }
-                        // 직접 선택과 시간표 적용 모두 도면 위에서 같은 추천 결과를 보여 준다.
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("추천 엘리베이터", style = MaterialTheme.typography.titleMedium)
-                                when {
-                                    departureFloor == null -> Text("추천을 보려면 현재층을 선택해 주세요.")
-                                    sameFloor -> Text("출발층과 목적층이 같습니다.")
-                                    elevators.isEmpty() -> Text("모의 운행 응답 대기 중입니다. 서버 연결을 확인해 주세요.")
-                                    firstChoice != null -> {
-                                        val elevatorId = firstChoice.elevator.id
-                                        val name = planElevators.values.firstOrNull { it.mockId == elevatorId }
-                                            ?.displayName ?: elevatorId
-                                        Text(
-                                            if (destinationFloor == null) "모의 우선 추천 · $name"
-                                            else "모의 직행 · $name",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                        Text(firstChoice.pickupLabel(), style = MaterialTheme.typography.bodyMedium)
-                                        PrimaryActionButton(text = "추천 호기 상세", onClick = {
-                                            viewModel.selectElevator(elevatorId)
-                                            onElevatorClick(elevatorId)
-                                        })
+                        if (departureFloor != null && firstChoice == null && transfer == null) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("추천 엘리베이터", style = MaterialTheme.typography.titleMedium)
+                                    when {
+                                        sameFloor -> Text("출발층과 목적층이 같습니다.")
+                                        elevators.isEmpty() -> Text("운행 정보를 불러오는 중입니다.")
+                                        elevators.none { it.hasFreshObservation(nowMillis) } -> Text("운행 정보 갱신 대기 중입니다.")
+                                        destinationFloor == null -> Text("현재층에서 이용 가능한 엘리베이터가 없습니다.")
+                                        else -> Text("현재 이용 가능한 직행 또는 1회 환승 경로가 없습니다.")
                                     }
-                                    transfer != null -> {
-                                        Text("모의 환승 · ${transfer.floor.floorLabel()}에서 1회 환승")
-                                        Text("${transfer.first}번 → ${transfer.second}번 엘리베이터",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            color = MaterialTheme.colorScheme.primary)
-                                    }
-                                    elevators.none { it.hasFreshObservation(nowMillis) } -> Text("운행 정보 갱신 대기 중입니다.")
-                                    destinationFloor == null -> Text("현재층에서 이용 가능한 엘리베이터가 없습니다.")
-                                    else -> Text("현재 이용 가능한 직행 또는 1회 환승 경로가 없습니다.")
                                 }
                             }
                         }
@@ -245,7 +223,9 @@ fun HomeScreen(
                             TransferRecommendationPanel(
                                 departureFloor, destinationFloor, transfer,
                                 onShowMap = { openMap(transfer.floor, null) },
-                                onShowDetails = { openDetails(it, transfer) },
+                                onArrived = { floor ->
+                                    viewModel.confirmTransferArrival(floor, departureFloor, destinationFloor)
+                                },
                             )
                         }
                     }
@@ -284,24 +264,22 @@ fun HomeScreen(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(modifier = Modifier.padding(horizontal = 4.dp)) {
                         Text(
-                            if (change != null) "추천 엘리베이터 · 환승 1회" else "엘리베이터 운행 정보",
+                            if (change != null) "추천 엘리베이터 · 환승 1회" else "추천 및 운행 정보",
                             style = MaterialTheme.typography.titleLarge,
                         )
-                        Text("모의 운행 · 번호는 앱의 도면 안내용입니다.",
-                            style = MaterialTheme.typography.bodySmall)
                         Text(
                             when {
                                 sameFloor -> "출발층과 목적층이 같습니다."
-                                elevators.isEmpty() -> "첫 운행 응답 대기 중입니다."
+                                elevators.isEmpty() -> "운행 정보를 불러오는 중입니다."
                                 elevators.none { it.hasFreshObservation(nowMillis) } ->
                                     "운행 정보 갱신 지연 · 재조회 대기 중입니다."
-                                change != null -> "${change.transferFloor.floorLabel()}에서 갈아타세요. 탑승 순서대로 표시합니다."
+                                change != null -> "${change.transferFloor.floorLabel()}에서 갈아타세요."
                                 route.isComplete && recommendations.isEmpty() && transfer == null ->
                                     "현재 이용 가능한 직행 또는 1회 환승 경로가 없습니다."
                                 servingElevators.isEmpty() -> "두 층을 잇는 직행 호기가 없습니다."
-                                departureFloor == null -> "출발층을 선택하면 모의 호기를 추천합니다."
-                                recommendations.isEmpty() -> "선택한 층에서 이용 가능한 모의 호기가 없습니다."
-                                else -> "이용 가능 ${recommendations.size}대 · 모의 탑승 순서"
+                                departureFloor == null -> "출발층을 선택하면 엘리베이터를 추천합니다."
+                                recommendations.isEmpty() -> "선택한 층에서 이용 가능한 엘리베이터가 없습니다."
+                                else -> "이용 가능 ${recommendations.size}대"
                             },
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -320,17 +298,18 @@ fun HomeScreen(
                     val recommendationLabel = when {
                         blocked != null -> blocked.displayReason()
                         change != null && board != null && exit != null -> {
-                            val action = if (firstLeg) "첫 탑승" else "환승"
+                            val action = if (firstLeg) "① 탑승" else "② 환승"
                             "$action · ${board.floorLabel()} → ${exit.floorLabel()}"
                         }
                         firstChoice != null && firstChoice.elevator.id == elevator.id ->
-                            "우선 추천 · ${firstChoice.pickupLabel()}"
+                            "추천"
                         firstChoice != null -> "이용 가능"
                         else -> null
                     }
                     val number = elevator.id.removePrefix("mock-elevator-").toIntOrNull()
                     ElevatorCard(
                         elevator = elevator, selected = elevator.id == selectedElevatorId,
+                        recommended = enabled && firstChoice?.elevator?.id == elevator.id,
                         enabled = enabled, nowMillis = nowMillis,
                         recommendationLabel = recommendationLabel,
                         number = number,
@@ -377,14 +356,6 @@ fun HomeScreen(
             )
         }
     }
-}
-
-private fun ElevatorRecommendation.pickupLabel(): String = when {
-    floorSteps > 0 -> "출발층까지 ${floorSteps}개 층 구간" +
-        if (stopsBeforePickup > 0) " · 중간 정차 ${stopsBeforePickup}회" else ""
-    elevator.doorStatus == DoorStatus.OPEN -> "출발층에서 문 열림"
-    elevator.doorStatus == DoorStatus.OPENING -> "출발층에서 문 열리는 중"
-    else -> "출발층에 있음"
 }
 
 private fun RecommendationBlock.displayReason(): String = when (this) {

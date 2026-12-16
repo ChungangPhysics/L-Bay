@@ -19,14 +19,14 @@ class AccountRepository(
     private val tokenStore: EncryptedTokenStore,
     val offlineDemo: Boolean = false,
 ) {
-    private val demoAccounts = if (offlineDemo) OfflineDemoAccounts() else null
+    private val demoAccounts = if (offlineDemo) OfflineDemoAccounts(tokenStore.localAccountsStore()) else null
     private var demoData: OfflineDemoAccounts.Data? = null
 
     @Synchronized
     internal fun <T : Any> withDemoData(expectedToken: String, action: (OfflineDemoAccounts.Data) -> T): T? {
         if (!offlineDemo) return null
-        if (token != expectedToken) throw CancellationException("데모 계정이 변경되었습니다.")
-        return action(checkNotNull(demoData))
+        if (token != expectedToken) throw CancellationException("계정이 변경되었습니다.")
+        return checkNotNull(demoAccounts).transact(checkNotNull(demoData), action)
     }
 
     val origin = tokenStore.origin
@@ -194,3 +194,4 @@ class AccountRepository(
         }
     }
 }
+

@@ -16,6 +16,7 @@ import com.cau.lift.data.model.PlanElevator
 import com.cau.lift.data.model.floorLabel
 import com.cau.lift.data.model.formatStopFloors
 import com.cau.lift.ui.detail.DetailInfoRow
+import com.cau.lift.ui.detail.ElevatorDoorIllustration
 import com.cau.lift.ui.detail.displayLabel
 import com.cau.lift.ui.detail.observationLabel
 
@@ -49,14 +50,14 @@ internal fun PlanElevatorDetails(
                 if (servesSelectedTrip) {
                     Text("선택한 두 층에 모두 정차", style = MaterialTheme.typography.bodyMedium)
                 }
-                Text("모의 운행 정보", style = MaterialTheme.typography.titleSmall)
+                Text("운행 정보", style = MaterialTheme.typography.titleSmall)
                 favoriteContent()
                 if (status == null) {
-                    Text("첫 운행 응답 대기 중입니다.")
+                    Text("운행 정보를 불러오는 중입니다.")
                 } else if (!status.hasFreshObservation(nowMillis)) {
                     Text(status.observationLabel(nowMillis))
                 } else {
-                    Text(status.observationLabel(nowMillis), style = MaterialTheme.typography.labelMedium)
+                    ElevatorDoorIllustration(elevator.displayName, status)
                     DetailInfoRow("현재층", status.currentFloor.floorLabel())
                     DetailInfoRow("운행 방향", status.direction.displayLabel)
                     DetailInfoRow("운행 상태", status.operationStatus.displayLabel)

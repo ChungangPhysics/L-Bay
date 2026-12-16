@@ -98,6 +98,7 @@ fun TimetableScreen(
                     }
                 }
                 if (loaded) {
+                    FirstClassDepartureSettings(courses)
                     WeeklyTimetable(courses, canEdit, Modifier.weight(1f), colorSlots) { editingId = it }
                 }
             }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,22 +21,17 @@ internal fun TransferRecommendationPanel(
     destination: Int,
     transfer: TransferMapRoute,
     onShowMap: () -> Unit,
-    onShowDetails: (Int) -> Unit,
+    onArrived: (Int) -> Unit,
 ) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("모의 추천 · 환승 1회", style = MaterialTheme.typography.labelLarge)
-            Text("${departure.floorLabel()} → ${transfer.floor.floorLabel()} → ${destination.floorLabel()}",
-                style = MaterialTheme.typography.titleLarge)
-            Text(transfer.changeLabel)
+            Text("추천 경로 · 환승 1회", style = MaterialTheme.typography.labelLarge)
+            Text("${departure.floorLabel()}에서 ${transfer.first}번 탑승\n${transfer.floor.floorLabel()}에서 ${transfer.second}번 환승")
             TextButton(onClick = onShowMap) { Text("환승층 도면 보기") }
-            TextButton(onClick = { onShowDetails(transfer.first) }) {
-                Text("첫 번째 호기 · ${transfer.first}번 상세")
-            }
-            TextButton(onClick = { onShowDetails(transfer.second) }) {
-                Text("갈아탈 호기 · ${transfer.second}번 상세")
+            Button(onClick = { onArrived(transfer.floor) }) {
+                Text("${transfer.floor.floorLabel()} 도착 · 다음 호기 추천")
             }
         }
     }

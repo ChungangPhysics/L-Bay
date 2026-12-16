@@ -14,7 +14,11 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** 백업되지 않는 내부 파일에 Keystore AES-GCM으로 암호화한 토큰만 저장한다. */
 class EncryptedTokenStore(context: Context, val origin: String = BackendConfig.BASE_URL) {
-    private val file = AtomicFile(File(context.noBackupFilesDir, BackendConfig.sessionFile(origin)))
+    private val appContext = context.applicationContext
+    private val file = AtomicFile(File(appContext.noBackupFilesDir, BackendConfig.sessionFile(origin)))
+
+    // The local account database uses a different encrypted file from the session token.
+    internal fun localAccountsStore() = EncryptedTokenStore(appContext, "local-accounts-v1:$origin")
     private val alias = "cau-lift-session-v1"
 
     private fun key(): SecretKey {

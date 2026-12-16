@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class MockElevatorSimulationTest {
     private var elapsedMillis = 0L
@@ -17,6 +18,7 @@ class MockElevatorSimulationTest {
     private val repository = MockElevatorRepository(
         nowMillis = { epochMillis + elapsedMillis },
         elapsedNanos = { elapsedMillis * 1_000_000L },
+        random = Random(107),
     )
 
     @Test
@@ -27,7 +29,9 @@ class MockElevatorSimulationTest {
             elapsedMillis = time
             for (elevator in repository.getElevators()) {
                 assertTrue(elevator.currentFloor in building310Floors)
+                assertTrue(elevator.destinationFloors.size in 1..4)
                 assertTrue(elevator.destinationFloors.all { it in elevator.servedFloors })
+                assertEquals(elevator.destinationFloors.size, elevator.destinationFloors.distinct().size)
                 if (elevator.direction == Direction.IDLE) {
                     assertTrue(elevator.currentFloor in elevator.servedFloors)
                 } else {
@@ -51,37 +55,24 @@ class MockElevatorSimulationTest {
         assertEquals(DoorStatus.CLOSED, at(1, 5_500).doorStatus)
         assertEquals(Direction.UP, at(1, 6_000).direction)
         assertEquals(-6, at(1, 7_199).currentFloor)
+        val nextStop = at(1, 7_199).destinationFloors.first()
         assertEquals(-5, at(1, 7_200).currentFloor)
-
-        val leavingTop = at(4, 4_500)
-        assertEquals(Direction.DOWN, leavingTop.direction)
-        assertEquals(10, leavingTop.currentFloor)
-        assertEquals(listOf(7, 4, 1), leavingTop.destinationFloors)
-        assertEquals(10, at(4, 5_699).currentFloor)
-        assertEquals(9, at(4, 5_700).currentFloor)
-        assertEquals(8, at(4, 6_900).currentFloor)
-        assertEquals(8, at(4, 8_099).currentFloor)
-        assertEquals(7, at(4, 8_100).currentFloor)
-        val leavingBottom = at(4, 33_300)
-        assertEquals(1, leavingBottom.currentFloor)
-        assertEquals(Direction.UP, leavingBottom.direction)
-        assertEquals(listOf(4, 7, 10), leavingBottom.destinationFloors)
+        val travel = (building310Floors.indexOf(nextStop) - building310Floors.indexOf(-6)) * 1_200L
+        assertEquals(nextStop, at(1, 6_000 + travel).currentFloor)
+        assertEquals(Direction.IDLE, at(1, 6_000 + travel).direction)
     }
 
     @Test
-    fun expressCarPassesBasementsWithoutAddingStopsOrAZeroFloor() {
-        assertEquals(-3, at(3, 12_200).currentFloor)
-        assertEquals(-2, at(3, 13_400).currentFloor)
-        val passingB1 = at(3, 14_600)
-        assertEquals(-1, passingB1.currentFloor)
-        assertEquals(Direction.UP, passingB1.direction)
-        assertEquals(DoorStatus.CLOSED, passingB1.doorStatus)
-        assertEquals(listOf(1, 3, 6), passingB1.destinationFloors)
-        assertFalse(-1 in passingB1.servedFloors)
-        assertEquals(-1, at(3, 15_799).currentFloor)
-        val arriving = at(3, 15_800)
-        assertEquals(1, arriving.currentFloor)
-        assertEquals(Direction.IDLE, arriving.direction)
+    fun differentSeedsChooseDifferentStopsButPreserveServedFloors() {
+        val routes = (1..20).map { seed ->
+            MockElevatorRepository(nowMillis = { 0L }, elapsedNanos = { 0L }, random = Random(seed))
+                .getElevators().single { it.id == "mock-elevator-2" }
+        }
+        assertTrue(routes.map { it.destinationFloors }.distinct().size > 1)
+        assertTrue(routes.all { it.servedFloors == repository.getElevators().single { car ->
+            car.id == "mock-elevator-2"
+        }.servedFloors })
+        assertTrue(routes.all { it.destinationFloors.size in 1..4 })
     }
 
     @Test

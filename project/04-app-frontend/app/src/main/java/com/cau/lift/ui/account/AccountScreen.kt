@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.cau.lift.viewmodel.AccountFormState
+import com.cau.lift.data.model.validateRegistration
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -51,6 +52,8 @@ fun AccountScreen(
     var password by remember(form.registering) { mutableStateOf("") }
     var confirmation by remember(form.registering) { mutableStateOf("") }
     var registrationAttempted by remember(form.registering) { mutableStateOf(false) }
+    // Display the same validation used on submission while the user types.
+    val passwordError = if (form.registering) livePasswordError(password, registrationAttempted) else null
     val confirmationError = when {
         !form.registering -> null
         confirmation.isEmpty() -> "비밀번호 확인을 입력해 주세요."
@@ -71,12 +74,7 @@ fun AccountScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AccountHeader(if (form.registering) "회원가입" else "로그인")
-                if (offlineDemo) {
-                    Text("오프라인 데모 · 테스트용 아이디와 비밀번호만 사용하세요.",
-                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    Text("앱을 완전히 종료하면 데모 계정과 계정에 저장한 정보가 사라집니다.",
-                        style = MaterialTheme.typography.bodySmall)
-                } else if (server != null) {
+                if (!offlineDemo && server != null) {
                     Text("접속 서버  $server", style = MaterialTheme.typography.bodySmall)
                     if (server.startsWith("http://")) {
                         Text("HTTP 평문 전송 · 테스트 계정만 사용하세요.", color = MaterialTheme.colorScheme.error)
@@ -101,12 +99,12 @@ fun AccountScreen(
                     value = password, onValueChange = { password = it },
                     label = { Text("비밀번호") }, singleLine = true,
                     shape = RoundedCornerShape(14.dp),
-                    isError = form.registering && form.passwordError != null,
+                    isError = passwordError != null,
                     supportingText = if (form.registering) {
                         {
                             Column {
                                 Text("8~128자")
-                                form.passwordError?.let { Text(it) }
+                                passwordError?.let { Text(it) }
                             }
                         }
                     } else null,
@@ -116,7 +114,7 @@ fun AccountScreen(
                         imeAction = if (form.registering) ImeAction.Next else ImeAction.Done),
                 )
                 if (form.registering) {
-                    val error = confirmationError.takeIf { registrationAttempted }
+                    val error = confirmationError.takeIf { registrationAttempted || confirmation.isNotEmpty() }
                     OutlinedTextField(
                         value = confirmation, onValueChange = { confirmation = it },
                         label = { Text("비밀번호 확인") }, singleLine = true,
@@ -164,3 +162,7 @@ fun AccountScreen(
         }
     }
 }
+
+
+private fun livePasswordError(password: String, registrationAttempted: Boolean): String? =
+    if (password.isNotEmpty() || registrationAttempted) validateRegistration("", password).password else null

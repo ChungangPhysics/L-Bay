@@ -132,7 +132,7 @@ private fun parseCourses(array: JSONArray): List<Course> =
         require(courses.distinctBy { it.id }.size == courses.size)
     }
 
-private fun JSONObject.toCourse(): Course {
+internal fun JSONObject.toCourse(): Course {
     val meetings = getJSONArray("meetings")
     return Course(
         id = get("id") as String,
@@ -157,7 +157,7 @@ internal fun Course.trimmed(): Course = copy(
     meetings = meetings.map { it.copy(place = it.place.trim()) },
 )
 
-private fun Course.toBody(): JSONObject {
+internal fun Course.toBody(): JSONObject {
     val course = trimmed()
     val meetings = JSONArray()
     course.meetings.forEach {
@@ -166,3 +166,4 @@ private fun Course.toBody(): JSONObject {
     }
     return JSONObject().put("name", course.name).put("professor", course.professor).put("meetings", meetings)
 }
+

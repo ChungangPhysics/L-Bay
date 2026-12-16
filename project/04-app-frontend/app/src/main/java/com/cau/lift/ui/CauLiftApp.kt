@@ -29,6 +29,7 @@ import com.cau.lift.R
 import com.cau.lift.ui.detail.ElevatorDetailScreen
 import com.cau.lift.ui.favorites.FavoritesScreen
 import com.cau.lift.ui.favorites.GuestFavoritesScreen
+import com.cau.lift.ui.favorites.GuestTimetableScreen
 import com.cau.lift.ui.home.HomeScreen
 import com.cau.lift.ui.home.HomeOverflowMenu
 import com.cau.lift.viewmodel.ElevatorViewModel
@@ -95,7 +96,7 @@ internal fun CauLiftApp(
                 ) {
                     Text(
                         text = if (offlineUsername == null) connectionStatus
-                            else "$connectionStatus · 데모 계정 $offlineUsername",
+                            else "$connectionStatus · 계정 $offlineUsername",
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -137,7 +138,7 @@ internal fun CauLiftApp(
                             viewModel = viewModel,
                             onElevatorClick = { detailElevatorId = it },
                             favoriteContent = favoriteAction,
-                            courses = schedule.courses,
+                            courses = if (guest) emptyList() else schedule.courses,
                             onOpenTimetable = { selectedTab = MainTab.TIMETABLE },
                             headerActions = {
                                 HomeOverflowMenu(
@@ -148,7 +149,9 @@ internal fun CauLiftApp(
                             },
                         )
                     }
-                    MainTab.TIMETABLE -> TimetableScreen(
+                    MainTab.TIMETABLE -> if (guest) {
+                        GuestTimetableScreen(onSignIn = { onSignIn(MainTab.TIMETABLE) })
+                    } else TimetableScreen(
                         courses = schedule.courses, busy = schedule.busy, message = schedule.message,
                         canImport = schedule.canImport, onImport = timetable::importGuest,
                         onSave = timetable::save, onDelete = timetable::delete, onRefresh = timetable::refresh,
@@ -172,3 +175,4 @@ internal fun CauLiftApp(
         }
     }
 }
+

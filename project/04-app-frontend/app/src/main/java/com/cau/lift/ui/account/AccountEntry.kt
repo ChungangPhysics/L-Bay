@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cau.lift.data.repository.SessionPhase
+import com.cau.lift.data.repository.FirstClassDepartureStore
 import com.cau.lift.data.repository.BackendConfig
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -40,7 +41,7 @@ fun AccountEntry(account: AccountViewModel, elevator: ElevatorViewModel, favorit
     if (confirmDemo && guest && onServerSettings != null) {
         AlertDialog(
             onDismissRequest = { confirmDemo = false },
-            title = { Text("HTTP 데모 로그인") },
+            title = { Text("HTTP 로그인 보안 안내") },
             text = {
                 Text("${account.repository.origin}\n\n비밀번호와 로그인 토큰이 암호화되지 않아 " +
                     "네트워크에서 노출될 수 있습니다. 신뢰하는 환경에서 테스트 계정만 사용하세요.\n\n" +
@@ -76,6 +77,7 @@ fun AccountEntry(account: AccountViewModel, elevator: ElevatorViewModel, favorit
             onFindPassword = { username -> account.openRecovery(RecoveryAction.RESET_PASSWORD, username) },
             onRetrySession = if (session.phase == SessionPhase.RETRY) account::retrySession else null)
     } else key(session.sessionId) {
+        FirstClassDepartureStore.setOwner(session.username)
         CauLiftApp(
             viewModel = elevator, favorites = favorites, timetable = timetable, guest = guest,
             initialTab = returnTab,
@@ -96,3 +98,4 @@ fun AccountEntry(account: AccountViewModel, elevator: ElevatorViewModel, favorit
         )
     }
 }
+
