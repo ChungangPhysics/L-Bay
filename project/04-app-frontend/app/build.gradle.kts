@@ -57,8 +57,8 @@ android {
         applicationId = "com.cau.lift"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.0.4"
+        versionCode = 8
+        versionName = "1.0.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -93,8 +93,7 @@ android {
             matchingFallbacks += "release"
         }
     }
-    // 모의 서버에 연결하는 두 빌드만 로컬 네트워크와 HTTP를 사용한다.
-    sourceSets.getByName("serverDemo").manifest.srcFile("src/debug/AndroidManifest.xml")
+    // 세 빌드가 같은 설정을 사용한다. HTTP 주소는 BackendConfig에서 로컬 IP로 제한한다.
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

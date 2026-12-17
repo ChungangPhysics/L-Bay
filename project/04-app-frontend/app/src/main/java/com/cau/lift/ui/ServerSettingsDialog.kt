@@ -19,6 +19,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,8 +52,30 @@ internal fun ServerSettingsDialog(settings: ServerSettingsViewModel, onChanged: 
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("현재 서버", style = type.labelLarge, color = colors.primary)
-                Text(settings.active, style = type.bodyMedium)
+                Text("시뮬레이션 방식", style = type.labelLarge, color = colors.primary)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf("서버 연결", "오프라인 데모").forEachIndexed { index, label ->
+                        SegmentedButton(
+                            selected = draft.offline == (index == 1),
+                            shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            onClick = {
+                                focus.clearFocus()
+                                settings.selectOffline(index == 1)
+                            },
+                        ) { Text(label, style = type.labelMedium) }
+                    }
+                }
+                if (draft.offline) {
+                    Text("서버 없이 이 기기에서 엘리베이터 운행을 시뮬레이션합니다.",
+                        style = type.bodyMedium)
+                    Text("계정과 시간표, 즐겨찾기는 기기에 저장되며 서버와 동기화되지 않습니다.",
+                        style = type.bodySmall, color = colors.onSurfaceVariant)
+                    Text("서버 연결로 돌아가면 이전 주소를 다시 사용할 수 있습니다.",
+                        style = type.bodySmall, color = colors.onSurfaceVariant)
+                    return@Column
+                }
+                Text("모의 운행 서버에서 데이터를 받습니다. 계정과 시간표, 즐겨찾기는 서버별로 관리됩니다.",
+                    style = type.bodySmall)
                 OutlinedTextField(
                     value = draft.input,
                     onValueChange = settings::edit,
@@ -96,7 +121,7 @@ internal fun ServerSettingsDialog(settings: ServerSettingsViewModel, onChanged: 
                     draft.error != null -> Text(draft.error, color = colors.error)
                     draft.count != null -> Text("연결 성공 · 모의 운행 ${draft.count}대", color = colors.primary)
                 }
-                Text("새 주소는 연결을 확인한 뒤 저장할 수 있습니다. 저장하면 홈으로 돌아갑니다.",
+                Text("직접 입력한 주소는 연결 테스트 후 저장하세요. 저장하면 홈으로 돌아갑니다.",
                     style = type.bodySmall, color = colors.onSurfaceVariant)
             }
         },
@@ -104,7 +129,7 @@ internal fun ServerSettingsDialog(settings: ServerSettingsViewModel, onChanged: 
         confirmButton = {
             Button(
                 onClick = { if (settings.save()) onChanged() },
-                enabled = draft.canSave && origin != settings.active,
+                enabled = draft.canSave && settings.hasChanges(draft),
             ) { Text("저장") }
         },
     )

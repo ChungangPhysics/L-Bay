@@ -83,6 +83,8 @@ class TimetableGuestPersistenceTest {
         val testName = "timetable-test-${UUID.randomUUID()}"
         val isolatedDirectory = File(context.cacheDir, testName).apply { check(mkdir()) }
         val isolatedContext = object : ContextWrapper(context) {
+            // EncryptedTokenStore는 applicationContext에서 저장 경로를 찾는다.
+            override fun getApplicationContext(): Context = this
             override fun getNoBackupFilesDir(): File = isolatedDirectory
         }
         val unreadableSession = File(isolatedDirectory, "account-session")

@@ -16,19 +16,34 @@ internal data class ServerDraft(
     val checking: Boolean = false,
     val count: Int? = null,
     val error: String? = null,
+    val offline: Boolean = false,
 ) {
     val origin = BackendConfig.normalize(input)
-    val canSave = !checking && origin != null && (origin == BackendConfig.BASE_URL || count != null)
+    val canSave = !checking && (offline || (origin != null && (origin == BackendConfig.BASE_URL || count != null)))
 }
 
 internal class ServerSettingsViewModel(private val preferences: SharedPreferences) : ViewModel() {
+    val offline = preferences.getBoolean("offline", false)
     val active = preferences.getString("origin", null)?.let(BackendConfig::normalize)
         ?: BackendConfig.BASE_URL
     private val mutableDraft = MutableStateFlow<ServerDraft?>(null)
     val draft = mutableDraft.asStateFlow()
     private var probe: Job? = null
 
-    fun open() = edit(active)
+    fun open() {
+        mutableDraft.value = ServerDraft(active, offline = offline)
+    }
+
+    fun selectOffline(selected: Boolean) {
+        val value = draft.value ?: return
+        if (value.offline == selected) return
+        probe?.cancel()
+        mutableDraft.value = ServerDraft(value.input, offline = selected)
+    }
+
+    fun hasChanges(value: ServerDraft) = value.offline != offline ||
+        (!value.offline && value.origin != active)
+
     fun dismiss() {
         probe?.cancel()
         mutableDraft.value = null
@@ -41,6 +56,7 @@ internal class ServerSettingsViewModel(private val preferences: SharedPreference
 
     fun permissionDenied() {
         val value = draft.value ?: return
+        if (value.offline) return
         mutableDraft.value = ServerDraft(value.input,
             error = "내부망에 연결하려면 앱 권한에서 주변 기기 접근을 허용하세요. USB 기본 연결은 그대로 사용할 수 있습니다.")
     }
@@ -48,7 +64,7 @@ internal class ServerSettingsViewModel(private val preferences: SharedPreference
     fun checkConnection() {
         val value = draft.value ?: return
         val origin = value.origin ?: return
-        if (value.checking) return
+        if (value.checking || value.offline) return
         mutableDraft.value = ServerDraft(value.input, checking = true)
         probe = viewModelScope.launch {
             try {
@@ -66,9 +82,10 @@ internal class ServerSettingsViewModel(private val preferences: SharedPreference
 
     fun save(): Boolean {
         val value = draft.value ?: return false
-        val origin = value.origin ?: return false
-        if (!value.canSave || origin == active) return false
-        preferences.edit().putString("origin", origin).apply()
+        if (!value.canSave || !hasChanges(value)) return false
+        val editor = preferences.edit().putBoolean("offline", value.offline)
+        if (!value.offline) editor.putString("origin", checkNotNull(value.origin))
+        editor.apply()
         dismiss()
         return true
     }

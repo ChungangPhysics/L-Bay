@@ -16,6 +16,7 @@ import com.cau.lift.data.model.PlanElevator
 import com.cau.lift.data.model.floorLabel
 import com.cau.lift.data.model.formatStopFloors
 import com.cau.lift.ui.detail.UpcomingStops
+import com.cau.lift.ui.detail.SimulatedLoad
 import com.cau.lift.ui.detail.DetailInfoRow
 import com.cau.lift.ui.detail.ElevatorDoorIllustration
 import com.cau.lift.ui.detail.displayLabel
@@ -63,7 +64,7 @@ internal fun PlanElevatorDetails(
                     DetailInfoRow("운행 방향", status.direction.displayLabel)
                     DetailInfoRow("운행 상태", status.operationStatus.displayLabel)
                     DetailInfoRow("문 상태", status.doorStatus.displayLabel)
-                    DetailInfoRow("적재율", status.loadPercent?.let { "$it%" } ?: "정보 없음")
+                    SimulatedLoad(status)
                     Text("예정 정차층", style = MaterialTheme.typography.titleSmall)
                     UpcomingStops(status)
                 }

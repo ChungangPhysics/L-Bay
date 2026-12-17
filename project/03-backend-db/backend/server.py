@@ -5,6 +5,7 @@ from contextlib import closing
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hmac
+from ipaddress import IPv4Address, IPv4Network
 import json
 import logging
 import re
@@ -445,13 +446,27 @@ def make_server(host, port, db_path):
     return server
 
 
+def demo_host(value):
+    """기본 USB 연결 또는 사용자가 지정한 사설망 인터페이스 하나만 허용한다."""
+    try:
+        address = IPv4Address(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("사설 IPv4 주소를 입력하세요.") from exc
+    if value == "127.0.0.1" or any(address in IPv4Network(block)
+                                   for block in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
+        return str(address)
+    raise argparse.ArgumentTypeError("127.0.0.1 또는 컴퓨터의 사설 IPv4 주소만 사용할 수 있습니다.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", type=demo_host, default="127.0.0.1",
+                        help="USB 기본값 127.0.0.1 또는 이 컴퓨터의 사설 IPv4 주소")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--db", default=str(Path(__file__).resolve().parent / ".data" / "lbay.sqlite3"))
     args = parser.parse_args()
-    with make_server("127.0.0.1", args.port, args.db) as server:
-        print(f"L-Bay simulation listening at http://127.0.0.1:{server.server_port}", flush=True)
+    with make_server(args.host, args.port, args.db) as server:
+        print(f"L-Bay simulation listening at http://{args.host}:{server.server_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

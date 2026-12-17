@@ -58,6 +58,55 @@ class ServerDemoTest {
         }
     }
 
+    @Test fun switchingModesPreservesTheLastVerifiedServerAndCancelsEdits() {
+        val name = "test-mode-" + UUID.randomUUID()
+        val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+        try {
+            val address = "http://192.168.0.8:8000"
+            prefs.edit().putString("origin", address).apply()
+            val settings = ServerSettingsViewModel(prefs)
+            assertFalse(settings.offline)
+            settings.open()
+            settings.edit("invalid")
+            settings.selectOffline(true)
+            assertTrue(settings.save())
+            val offline = ServerSettingsViewModel(prefs)
+            assertTrue(offline.offline)
+            assertEquals(address, offline.active)
+            offline.open()
+            offline.selectOffline(false)
+            offline.edit("10.0.2.2:8000")
+            assertFalse(offline.save())
+            offline.dismiss()
+            assertTrue(ServerSettingsViewModel(prefs).offline)
+            offline.open()
+            offline.selectOffline(false)
+            offline.edit(BackendConfig.BASE_URL)
+            assertTrue(offline.save())
+            assertFalse(ServerSettingsViewModel(prefs).offline)
+        } finally {
+            context.deleteSharedPreferences(name)
+        }
+    }
+
+    @Test fun parseWeightAndKeepItUnknownForLegacyServers() {
+        fun car(extra: String) = parseElevators("""
+            {"buildingId":"cau-310","source":"simulation","simulated":true,"elevators":[
+              {"id":"mock-elevator-2","currentFloor":-6,"direction":"IDLE","doorStatus":"OPEN",
+               "operationStatus":"NORMAL","destinationFloors":[-3],"servedFloors":[-6,-3],
+               "observedAtMillis":1234,"loadPercent":45$extra}]}
+        """).single()
+        val current = car(""","loadKg":675,"ratedLoadKg":1500""")
+        assertEquals(45, current.loadPercent)
+        assertEquals(675, current.loadKg)
+        assertEquals(1500, current.ratedLoadKg)
+        val old = car("")
+        assertEquals(45, old.loadPercent)
+        assertNull(old.loadKg)
+        assertNull(old.ratedLoadKg)
+        assertNull(car(""","loadKg":-1""").loadKg)
+    }
+
     @Test fun probeRejectsEmptyOrNonSimulationResponses() {
         val empty = """{"buildingId":"cau-310","source":"simulation","simulated":true,"elevators":[]}"""
         assertTrue(runCatching { parseElevators(empty) }.isFailure)

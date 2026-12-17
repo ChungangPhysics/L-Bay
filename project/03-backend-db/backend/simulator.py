@@ -25,6 +25,8 @@ IDS = frozenset(f"mock-elevator-{n}" for n in STOPS)
 BUSY_UP = {-3, 1, 5}
 BUSY_DOWN = {6, 7, 9}
 LOAD_PER_RIDER = 5
+# 시연 가정값. 탑승자 1명(75kg)이 정격하중의 5%를 차지한다.
+RATED_LOAD_KG = 1500
 MAX_RIDERS = 19  # 시연 중에도 탑승 여유 5%를 남긴다.
 FIRST_RIDER_MS = 2100
 RIDER_INTERVAL_MS = 400
@@ -95,6 +97,8 @@ class Cycle:
             "doorStatus": door,
             "operationStatus": "NORMAL",
             "loadPercent": load,
+            "loadKg": load * RATED_LOAD_KG // 100,
+            "ratedLoadKg": RATED_LOAD_KG,
             "destinationFloors": upcoming,
             "servedFloors": list(self.stops),
             "observedAtMillis": now_ms,

@@ -10,6 +10,8 @@ data class Elevator(
     val destinationFloors: List<Int>,
     val servedFloors: List<Int> = emptyList(),
     val observedAtMillis: Long? = null,
+    val loadKg: Int? = null,
+    val ratedLoadKg: Int? = null,
 ) {
     val isFull: Boolean get() = loadPercent != null && loadPercent >= 100
 

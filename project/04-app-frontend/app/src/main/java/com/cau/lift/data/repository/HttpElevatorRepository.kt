@@ -58,7 +58,7 @@ class HttpElevatorRepository(
             } catch (error: Exception) {
                 Log.w("ElevatorApi", "운행 조회 실패: ${error.message}", error)
                 // 실패한 응답으로 마지막 성공 데이터와 서버 관측 시각을 덮어쓰지 않는다.
-                status.value = "모의 데이터 · 연결 실패, 자동 재조회 중"
+                status.value = "서버 연결 실패 · ⋮ 서버 설정에서 오프라인 데모 선택 가능"
             }
             delay(1_000)
         }
@@ -119,7 +119,9 @@ internal fun parseElevators(body: String): List<Elevator> {
             direction = Direction.valueOf(item.getString("direction")),
             doorStatus = DoorStatus.valueOf(item.getString("doorStatus")),
             operationStatus = OperationStatus.valueOf(item.getString("operationStatus")),
-            loadPercent = if (item.isNull("loadPercent")) null else item.getInt("loadPercent"),
+            loadPercent = item.optionalInt("loadPercent", 0..100),
+            loadKg = item.optionalInt("loadKg", 0..Int.MAX_VALUE),
+            ratedLoadKg = item.optionalInt("ratedLoadKg", 1..Int.MAX_VALUE),
             destinationFloors = item.getJSONArray("destinationFloors").floors(),
             servedFloors = item.getJSONArray("servedFloors").floors(),
             observedAtMillis = if (item.isNull("observedAtMillis")) null
@@ -132,3 +134,7 @@ internal fun parseElevators(body: String): List<Elevator> {
 }
 
 private fun JSONArray.floors(): List<Int> = List(length()) { getInt(it) }
+
+// 이전 서버에는 kg 필드가 없다. 누락되거나 유효하지 않은 수치를 0으로 표시하지 않는다.
+private fun JSONObject.optionalInt(key: String, range: IntRange): Int? =
+    opt(key)?.toString()?.toIntOrNull()?.takeIf { it in range }

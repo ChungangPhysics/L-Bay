@@ -2,12 +2,26 @@
 
 [앱 화면 갤러리](../../README.md#앱-화면)
 
-| 빌드 | 해당 APK | 이미지 위치 | 수량 |
-| --- | --- | --- | ---: |
-| 일반용 (`release`) | [CAU lift](../../apk/CAU-lift-release.apk) | [release/](release/) · 2026-12-17 촬영 | 19장 |
-| 서버 시연용 (`serverDemo`) | [CAU lift 시연](../../apk/CAU-lift-server-demo.apk) | [server-demo/](server-demo/) | 17장 |
+## v1.0.5 제출용
 
-## 일반용
+[CAU lift](../../apk/CAU-lift-release.apk?raw=true)를 Android API 37 에뮬레이터에서 실행해 촬영했습니다. 아래 화면은 모두 같은 앱에서 제공하는 기능입니다.
+
+| 설정과 상태 | 경로와 운행 정보 |
+| --- | --- |
+| [기본 연결 테스트](v1.0.5/server-settings.png) | [2번 직행 추천](v1.0.5/direct.png) |
+| [IP 직접 입력](v1.0.5/ip-probe.png) | [B6 → 12층 환승 안내](v1.0.5/transfer.png) |
+| [오프라인 데모 선택](v1.0.5/offline-settings.png) | [적재율과 모의 하중](v1.0.5/server-load.png) |
+| [오프라인 홈](v1.0.5/offline-home.png) | [서버 연결 실패와 갱신 대기](v1.0.5/disconnected.png) |
+| [오프라인 환승 안내](v1.0.5/offline-transfer.png) | [오프라인 모의 하중](v1.0.5/offline-load.png) |
+
+## 이전 버전
+
+| 촬영 당시 빌드 | 이미지 위치 | 수량 |
+| --- | --- | ---: |
+| 일반용 (`release`) | [release/](release/) · 2026-12-17 촬영 | 19장 |
+| 서버 시연용 (`serverDemo`) | [server-demo/](server-demo/) | 17장 |
+
+### 일반용
 
 - [홈 화면](release/home.webp)
 - [출발층 선택](release/floor-selection.webp)
@@ -29,7 +43,7 @@
 - [메모 추가](release/add-memo.webp)
 - [메모 저장 결과](release/saved-memo.webp)
 
-## 서버 시연용
+### 서버 시연용
 
 - [홈 화면](server-demo/home.webp)
 - [운행 현황](server-demo/elevator-status-list.webp)

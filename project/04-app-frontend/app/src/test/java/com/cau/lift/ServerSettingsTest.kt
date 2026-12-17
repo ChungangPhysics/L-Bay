@@ -52,6 +52,12 @@ class ServerSettingsTest {
         assertEquals(files.size, files.distinct().size)
     }
 
+    @Test fun offlineModeWorksWithoutAnAddressOrSuccessfulProbe() {
+        assertTrue(ServerDraft("", offline = true).canSave)
+        assertTrue(ServerDraft("bad address", offline = true).canSave)
+        assertFalse(ServerDraft("", offline = false).canSave)
+    }
+
     @Test fun saveRequiresSuccessfulTestExceptUsbFallback() {
         val custom = "10.0.2.2:8000"
         assertFalse(ServerDraft(custom).canSave)

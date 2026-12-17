@@ -74,11 +74,15 @@ fun AccountScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AccountHeader(if (form.registering) "회원가입" else "로그인")
-                if (!offlineDemo && server != null) {
+                if (offlineDemo) {
+                    Text("오프라인 계정 · 이 기기에만 저장됩니다.", style = MaterialTheme.typography.bodySmall)
+                } else if (server != null) {
                     Text("접속 서버  $server", style = MaterialTheme.typography.bodySmall)
                     if (server.startsWith("http://")) {
                         Text("HTTP 평문 전송 · 테스트 계정만 사용하세요.", color = MaterialTheme.colorScheme.error)
                     }
+                } else {
+                    Text("서버 계정 · USB 기본 연결", style = MaterialTheme.typography.bodySmall)
                 }
                 OutlinedTextField(
                     value = username, onValueChange = { username = it },

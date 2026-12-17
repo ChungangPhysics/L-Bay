@@ -1,3 +1,4 @@
+import argparse
 from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 import http.client
@@ -9,11 +10,26 @@ import threading
 import time
 import unittest
 
-from server import ApiError, AuthWindow, make_server, token_hash
+from server import ApiError, AuthWindow, demo_host, make_server, token_hash
 from simulator import CYCLES, FLOORS, IDS, STOPS, snapshot
 
 
 class SimulationTests(unittest.TestCase):
+    def test_demo_host_only_allows_loopback_and_private_ipv4(self):
+        for host in ("127.0.0.1", "10.0.0.3", "172.16.0.9", "192.168.1.2"):
+            self.assertEqual(demo_host(host), host)
+        for host in ("0.0.0.0", "::", "example.org", "172.32.0.1", "8.8.8.8"):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                demo_host(host)
+
+    def test_simulated_weight_matches_percentage_at_each_stop(self):
+        for cycle in CYCLES:
+            for elapsed in range(0, cycle.starts[-1], 500):
+                car = cycle.snapshot(elapsed, 0)
+                self.assertEqual(car["ratedLoadKg"], 1500)
+                self.assertEqual(car["loadKg"] % 75, 0)
+                self.assertEqual(car["loadKg"] * 100, car["ratedLoadKg"] * car["loadPercent"])
+
     def test_contract_and_transfer_stops(self):
         cars = {c["id"]: c for c in snapshot(0, 41)}
         self.assertEqual(set(cars), IDS)
@@ -190,6 +206,7 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(payload["buildingId"], "cau-310")
         self.assertEqual(len(payload["elevators"]), 12)
         for c in payload["elevators"]:
+            self.assertEqual(c["loadKg"] * 100, c["loadPercent"] * c["ratedLoadKg"])
             self.assertLess(abs(time.time_ns() // 1_000_000 - c["observedAtMillis"]), 1000)
 
     def test_duplicate_invalid_login_logout(self):

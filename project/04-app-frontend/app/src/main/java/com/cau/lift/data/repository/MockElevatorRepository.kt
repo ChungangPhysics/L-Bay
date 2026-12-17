@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.flow
 private const val PARKED_MILLIS = 6_000L
 private const val FLOOR_TRAVEL_MILLIS = 1_200L
 private const val OBSERVATION_INTERVAL_MILLIS = 500L
+// Python 시뮬레이터와 같은 가정값. 실제 설비 제원이 아니다.
+private const val RATED_LOAD_KG = 1500
 
 /** 안내 도면의 정차층을 따라 움직이는 모의 운행 데이터. */
 class MockElevatorRepository(
@@ -90,14 +92,16 @@ private class ElevatorCycle(
             timeIntoLeg < 5_500L -> DoorStatus.CLOSING
             else -> DoorStatus.CLOSED
         }
-        val loadVariation = plan.number * 17 + leg * 7
+        val loadPercent = 10 + (plan.number * 17 + leg * 7) % 76
         return Elevator(
             id = plan.mockId,
             currentFloor = currentFloor,
             direction = direction,
             doorStatus = doorStatus,
             operationStatus = OperationStatus.NORMAL,
-            loadPercent = 10 + loadVariation % 76,
+            loadPercent = loadPercent,
+            loadKg = loadPercent * RATED_LOAD_KG / 100,
+            ratedLoadKg = RATED_LOAD_KG,
             destinationFloors = upcoming,
             servedFloors = stops,
             observedAtMillis = observedAtMillis,

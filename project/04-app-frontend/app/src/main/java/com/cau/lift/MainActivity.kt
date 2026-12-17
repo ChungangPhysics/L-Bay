@@ -10,7 +10,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModel
-import android.content.pm.ApplicationInfo
 import com.cau.lift.data.repository.HttpElevatorRepository
 import com.cau.lift.data.repository.MockElevatorRepository
 import com.cau.lift.data.repository.FirstClassDepartureStore
@@ -38,14 +37,12 @@ import kotlinx.coroutines.flow.collect
 
 class MainActivity : ComponentActivity() {
     private val serverSettings by lazy {
-        if (packageName != "com.cau.lift.demo" && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) null
-        else ViewModelProvider(this, viewModelFactory {
+        ViewModelProvider(this, viewModelFactory {
             initializer {
                 ServerSettingsViewModel(getSharedPreferences("demo_server", Context.MODE_PRIVATE))
             }
         })[ServerSettingsViewModel::class.java]
     }
-    private val serverOrigin get() = serverSettings?.active ?: BackendConfig.BASE_URL
 
     private val timetableViewModel: TimetableViewModel by lazy {
         ViewModelProvider(this, viewModelFactory {
@@ -67,8 +64,10 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
                 val repository = AccountRepository(
-                    EncryptedTokenStore(applicationContext, serverOrigin),
-                    offlineDemo = serverSettings == null,
+                    // 기존 오프라인 계정의 저장 위치는 마지막으로 입력한 서버 주소에 따라 바뀌지 않는다.
+                    EncryptedTokenStore(applicationContext,
+                        if (serverSettings.offline) BackendConfig.BASE_URL else serverSettings.active),
+                    offlineDemo = serverSettings.offline,
                 )
                 return AccountViewModel(repository) as T
             }
@@ -77,8 +76,8 @@ class MainActivity : ComponentActivity() {
     private val elevatorViewModel: ElevatorViewModel by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                val repository = if (serverSettings != null)
-                    HttpElevatorRepository(origin = serverOrigin) else MockElevatorRepository()
+                val repository = if (serverSettings.offline) MockElevatorRepository()
+                    else HttpElevatorRepository(origin = serverSettings.active)
                 @Suppress("UNCHECKED_CAST")
                 return ElevatorViewModel(repository) as T
             }
@@ -108,13 +107,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             CAULiftTheme {
                 AccountEntry(accountViewModel, elevatorViewModel, favoritesViewModel, timetableViewModel,
-                    onServerSettings = serverSettings?.let { it::open })
-                serverSettings?.let { settings ->
-                    ServerSettingsDialog(settings) {
-                        // 새 화면과 저장소를 함께 만들어 이전 응답과 세션을 분리한다.
-                        startActivity(Intent(this@MainActivity, MainActivity::class.java))
-                        finish()
-                    }
+                    onServerSettings = serverSettings::open)
+                ServerSettingsDialog(serverSettings) {
+                    // 새 화면과 저장소를 함께 만들어 이전 응답과 세션을 분리한다.
+                    startActivity(Intent(this@MainActivity, MainActivity::class.java))
+                    finish()
                 }
             }
         }

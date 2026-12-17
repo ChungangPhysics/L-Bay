@@ -77,7 +77,10 @@ fun AccountEntry(account: AccountViewModel, elevator: ElevatorViewModel, favorit
             onFindPassword = { username -> account.openRecovery(RecoveryAction.RESET_PASSWORD, username) },
             onRetrySession = if (session.phase == SessionPhase.RETRY) account::retrySession else null)
     } else key(session.sessionId) {
-        FirstClassDepartureStore.setOwner(session.username)
+        FirstClassDepartureStore.setOwner(session.username?.let { username ->
+            if (account.repository.offlineDemo) username
+            else "${BackendConfig.sessionFile(account.repository.origin)}:$username"
+        })
         CauLiftApp(
             viewModel = elevator, favorites = favorites, timetable = timetable, guest = guest,
             initialTab = returnTab,
